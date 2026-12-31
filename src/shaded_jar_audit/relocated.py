@@ -69,3 +69,49 @@ def relocated(jar: Jar) -> list[Relocated]:
         named = tuple(sorted({v for g, a, v in jar.maven if g == group and (artifact == "*" or a == artifact)}))
         out.append(Relocated(jar.path, lib, prefix, count, bool(named), root, named))
     return out
+
+
+#: Libraries spread over several artifacts: (sub-package root, artifact), most specific first. Their advisories are filed
+#: per artifact (netty-codec-http, netty-handler, ...), so each module is identified on its own.
+MODULES: dict[str, list[tuple[str, str]]] = {
+    "io.netty:*": [
+        ("io/netty/handler/codec/http2/", "netty-codec-http2"), ("io/netty/handler/codec/http/", "netty-codec-http"),
+        ("io/netty/handler/codec/socks", "netty-codec-socks"), ("io/netty/handler/codec/dns/", "netty-codec-dns"),
+        ("io/netty/handler/codec/haproxy/", "netty-codec-haproxy"), ("io/netty/handler/codec/", "netty-codec"),
+        ("io/netty/handler/proxy/", "netty-handler-proxy"), ("io/netty/handler/", "netty-handler"),
+        ("io/netty/buffer/", "netty-buffer"), ("io/netty/channel/epoll/", "netty-transport-classes-epoll"),
+        ("io/netty/channel/", "netty-transport"), ("io/netty/bootstrap/", "netty-transport"),
+        ("io/netty/resolver/dns/", "netty-resolver-dns"), ("io/netty/resolver/", "netty-resolver"), ("io/netty/util/", "netty-common"),
+    ],
+    "org.eclipse.jetty:*": [
+        ("org/eclipse/jetty/server/", "jetty-server"), ("org/eclipse/jetty/servlet/", "jetty-servlet"), ("org/eclipse/jetty/http2/", "http2-common"),
+        ("org/eclipse/jetty/http/", "jetty-http"), ("org/eclipse/jetty/io/", "jetty-io"), ("org/eclipse/jetty/client/", "jetty-client"),
+        ("org/eclipse/jetty/security/", "jetty-security"), ("org/eclipse/jetty/util/", "jetty-util"), ("org/eclipse/jetty/webapp/", "jetty-webapp"),
+    ],
+    "io.grpc:*": [
+        ("io/grpc/netty/", "grpc-netty"), ("io/grpc/okhttp/", "grpc-okhttp"), ("io/grpc/protobuf/", "grpc-protobuf"),
+        ("io/grpc/stub/", "grpc-stub"), ("io/grpc/internal/", "grpc-core"), ("io/grpc/", "grpc-api"),
+    ],
+    "org.apache.httpcomponents:*": [
+        ("org/apache/http/impl/client/", "httpclient"), ("org/apache/http/client/", "httpclient"), ("org/apache/http/conn/", "httpclient"),
+        ("org/apache/http/", "httpcore"),
+    ],
+    "org.apache.logging.log4j:*": [("org/apache/logging/log4j/core/", "log4j-core"), ("org/apache/logging/log4j/", "log4j-api")],
+}
+
+
+def modules(library: str, normalized: list[str]) -> dict[str, list[str]]:
+    """Normalized class names of a multi-artifact library's copy, grouped by artifact (group:artifact)."""
+    group = library.split(":")[0]
+    out: dict[str, list[str]] = {}
+    for name in normalized:
+        for root, artifact in MODULES.get(library, []):
+            if name.startswith(root):
+                out.setdefault(f"{group}:{artifact}", []).append(name)
+                break
+    return out
+
+
+#: Multi-artifact libraries whose modules are released together under one version (one identified module gives the
+#: others' version).
+SHARED_VERSION = {"io.netty:*", "org.eclipse.jetty:*", "io.grpc:*", "org.apache.logging.log4j:*"}

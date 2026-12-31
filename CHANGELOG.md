@@ -7,3 +7,4 @@
 - Relocation-aware class fingerprints (classfile.py).
 - Versions of relocated copies by class fingerprints against Maven Central releases (on demand, cached), OSV advisories;
   copies whose version the jar's Maven metadata does not name are reported as such.
+- Multi-artifact libraries (Netty, Jetty, gRPC, Log4j, httpcomponents) split into modules; shared versions.

@@ -36,3 +36,15 @@ def test_identify_the_release_whose_classes_match_and_osv():
     assert out == {("lib.x:util", "1.0"): ["GHSA-x"]} and errors == []
     out = advisories([("lib.x:util", "1.0")], errors, post=lambda body: json.dumps({"results": []}))
     assert out == {("lib.x:util", "1.0"): None} and len(errors) == 1
+
+
+def test_multi_artifact_libraries_are_split_into_modules():
+    from shaded_jar_audit.relocated import SHARED_VERSION, modules
+    names = ["io/netty/handler/codec/http/HttpObjectDecoder", "io/netty/handler/ssl/SslHandler", "io/netty/util/Version", "io/netty/buffer/ByteBuf", "io/netty/other/X"]
+    assert modules("io.netty:*", names) == {
+        "io.netty:netty-codec-http": ["io/netty/handler/codec/http/HttpObjectDecoder"],
+        "io.netty:netty-handler": ["io/netty/handler/ssl/SslHandler"],
+        "io.netty:netty-common": ["io/netty/util/Version"],
+        "io.netty:netty-buffer": ["io/netty/buffer/ByteBuf"],
+    }
+    assert "io.netty:*" in SHARED_VERSION and "org.apache.httpcomponents:*" not in SHARED_VERSION

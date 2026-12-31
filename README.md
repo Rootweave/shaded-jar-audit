@@ -40,7 +40,10 @@ Versions come from a spread of releases and their neighbours; a version is
 claimed only when the best release matches at least half of the copy's
 classes and more than any other release (otherwise "version not
 identified"). Libraries spread over several artifacts (Netty, Jetty, gRPC,
-httpcomponents) are not identified yet.
+Log4j, httpcomponents) are split into their modules, each identified on its
+own; for libraries whose modules share one version (all but httpcomponents),
+an identified module gives the others theirs (e.g. grpc-netty-shaded 1.86.0:
+Netty 4.2.17.Final, without metadata).
 
 Measured (2026-12-31, `scripts/fetch-fat-jars.sh` and
 `scripts/measure-relocated.py`; `docs/measurements/relocated-37-jars-2026-12-31.jsonl`):
