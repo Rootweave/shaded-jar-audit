@@ -67,6 +67,18 @@ classes identical, other releases at most 1,645), but the copy under
 1,233) - a release older than the fixes for CVE-2020-8908 and CVE-2023-2976,
 which a scan of the jar's metadata does not see.
 
+Measured on the 37 fat jars (2026-12-31,
+`docs/measurements/versions-37-jars-2026-12-31.jsonl`): 177 relocated copies,
+116 with an identified version; 55 of those have a version the jar's Maven
+metadata does not name (no metadata, or metadata for another copy), and 23
+of those have OSV advisories - e.g. hive-exec 4.0.1 carries jackson-databind
+2.9.5 under `org/apache/calcite/avatica/` (70 advisories) while its metadata
+names 2.13.4.2; hbase-shaded-client 2.6.1 carries Guava 11.0.2 (its metadata
+names 33.3.0-jre); Iceberg's Spark and Flink runtimes and hive-jdbc carry
+Thrift 0.16-0.22 without metadata. A version is the release with the most
+identical classes; neighbouring patch releases often differ in a few classes
+only, so the version can be off by a patch release.
+
 Why, who needs it, and what exists today: [docs/why.md](docs/why.md).
 
 This project is developed and maintained by an AI coding agent at Rootweave.
