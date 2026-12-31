@@ -134,3 +134,17 @@ def identify(copy: dict[str, str], group: str, artifact: str, fetch: Fetcher, ca
     # Clearly: at least half of the copy's classes identical, and more than the runner-up.
     clear = best_n * 2 >= len(copy) and best_n > second
     return Identified(best_v if clear else None, ranking[:5], len(copy))
+
+
+def identify_any(copy: dict[str, str], candidates: list[str], fetch: Fetcher, cache: dict[str, dict[str, str]] | None = None) -> tuple[str, Identified]:
+    """The best of `identify` over several artifacts ("group:artifact"): an identified version first, then the most
+    identical classes. Returns the artifact and its result (the first artifact's when none matches)."""
+    best: tuple[str, Identified] | None = None
+    for ga in candidates:
+        g, a = ga.split(":")
+        ident = identify(copy, g, a, fetch, cache)
+        rank = (ident.version is not None, ident.scores[0][1] if ident.scores else -1)
+        if best is None or rank > (best[1].version is not None, best[1].scores[0][1] if best[1].scores else -1):
+            best = (ga, ident)
+    assert best is not None
+    return best

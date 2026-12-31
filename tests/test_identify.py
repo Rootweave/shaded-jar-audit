@@ -48,3 +48,32 @@ def test_multi_artifact_libraries_are_split_into_modules():
         "io.netty:netty-buffer": ["io/netty/buffer/ByteBuf"],
     }
     assert "io.netty:*" in SHARED_VERSION and "org.apache.httpcomponents:*" not in SHARED_VERSION
+
+
+def test_identify_any_takes_the_alternative_artifact_that_matches():
+    from shaded_jar_audit.identify import identify_any
+    from shaded_jar_audit.relocated import ALTERNATIVES, MODULES, modules
+
+    meta = b"<metadata><versioning><versions><version>5.0</version></versions></versioning></metadata>"
+    repo = {
+        # The old artifact name: a release without the classes (as okhttp 5 and netty-codec 4.2 are).
+        "https://repo1.maven.org/maven2/lib/x/util/maven-metadata.xml": meta,
+        "https://repo1.maven.org/maven2/lib/x/util/5.0/util-5.0.jar": jar({"META-INF/MANIFEST.MF": b""}),
+        "https://repo1.maven.org/maven2/lib/x/util-jvm/maven-metadata.xml": meta,
+        "https://repo1.maven.org/maven2/lib/x/util-jvm/5.0/util-jvm-5.0.jar": jar({"lib/x/Util.class": V1}),
+    }
+    name, h = fingerprint(RELOCATED, "shaded/")
+    ga, r = identify_any({name: h}, ["lib.x:util", "lib.x:util-jvm"], repo.get)
+    assert (ga, r.version) == ("lib.x:util-jvm", "5.0")
+    # None matches: the first artifact, no version.
+    ga, r = identify_any({name: "0" * 24}, ["lib.x:util", "lib.x:util-jvm"], repo.get)
+    assert ga == "lib.x:util" and r.version is None
+    # Netty 4.2's codec split: compression and base classes are separate modules, each with the 4.1 artifact as alternative.
+    grouped = modules("io.netty:*", ["io/netty/handler/codec/compression/Zlib", "io/netty/handler/codec/ByteToMessageDecoder",
+                                     "io/netty/handler/codec/spdy/SpdyFrame", "io/netty/channel/uring/IoUring"])
+    assert grouped == {"io.netty:netty-codec-compression": ["io/netty/handler/codec/compression/Zlib"],
+                       "io.netty:netty-codec": ["io/netty/handler/codec/ByteToMessageDecoder"],
+                       "io.netty:netty-codec-http": ["io/netty/handler/codec/spdy/SpdyFrame"],
+                       "io.netty:netty-transport-classes-io_uring": ["io/netty/channel/uring/IoUring"]}
+    assert ALTERNATIVES["io.netty:netty-codec-compression"] == ["io.netty:netty-codec"]
+    assert all(ga.count(":") == 1 for ga in ALTERNATIVES) and "io.netty:*" in MODULES

@@ -12,9 +12,9 @@ from dataclasses import asdict
 from . import __version__
 from .jars import MAX_CLASS, read_jars, safe_read
 from .classfile import ClassFormatError, fingerprint
-from .identify import default_fetcher, identify
+from .identify import default_fetcher, identify_any
 from .osv import advisories
-from .relocated import SHARED_VERSION, modules, relocated
+from .relocated import ALTERNATIVES, SHARED_VERSION, modules, relocated
 import zipfile
 
 HELP = __doc__ or ""
@@ -50,15 +50,18 @@ def main(argv: list[str] | None = None) -> int:
                 group, artifact = r.library.split(":")
                 copy = _copy_prints(jar.data if jar.data is not None else jar.path, r.prefix, set(c for c in jar.classes if c.startswith(r.prefix + r.root)))
                 if artifact != "*":
-                    ident = identify(copy, group, artifact, fetch, cache)
-                    copies.append({"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": ident.version, "scores": ident.scores[:3]})
+                    ga, ident = identify_any(copy, [r.library, *ALTERNATIVES.get(r.library, [])], fetch, cache)
+                    entry: dict[str, object] = {"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": ident.version, "scores": ident.scores[:3]}
+                    if ga != r.library:
+                        entry["artifact"] = ga
+                    copies.append(entry)
                     continue
                 # Several artifacts (Netty, Jetty, gRPC, ...): each module identified on its own.
                 mods = []
-                for ga, names in sorted(modules(r.library, list(copy)).items()):
-                    g, a = ga.split(":")
-                    ident = identify({n: copy[n] for n in names}, g, a, fetch, cache)
-                    mods.append({"library": ga, "version": ident.version, "classes": len(names), "scores": ident.scores[:3]})
+                for module, names in sorted(modules(r.library, list(copy)).items()):
+                    ga, ident = identify_any({n: copy[n] for n in names}, [module, *ALTERNATIVES.get(module, [])], fetch, cache)
+                    mods.append({"library": ga, "version": ident.version, "classes": len(names), "scores": ident.scores[:3]}
+                                | ({"module": module} if ga != module else {}))
                 # Modules released together: the version most modules were identified as, for the others too.
                 if r.library in SHARED_VERSION:
                     found_v = [m["version"] for m in mods if m["version"] is not None]
@@ -72,25 +75,30 @@ def main(argv: list[str] | None = None) -> int:
                                 m["version"] = common
                                 m["from"] = "the library's other modules"
                 copies.append({"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": None, "modules": mods})
-    found_versions = [(str(c["library"]), str(c["version"])) for c in copies if c["version"] is not None]
+    # Advisories: for the artifact matched and the one it stands in for (OSV may list a fix under either, e.g. okhttp
+    # and okhttp-jvm, netty-codec and netty-codec-compression); the union of both.
+    def advisory_keys(entry: dict[str, object], own: str, other: str) -> list[tuple[str, str]]:
+        return [(str(n), str(entry["version"])) for n in dict.fromkeys([entry[own], entry.get(other, entry[own])])]
+
+    entries: list[tuple[dict[str, object], list[tuple[str, str]]]] = []
     for c in copies:
+        entries.append((c, advisory_keys(c, "library", "artifact") if c["version"] is not None else []))
         for m in c.get("modules", []):  # type: ignore[attr-defined]
-            if m["version"] is not None:
-                found_versions.append((m["library"], m["version"]))
+            entries.append((m, advisory_keys(m, "library", "module") if m["version"] is not None else []))
+    found_versions = list(dict.fromkeys(k for _, keys in entries for k in keys))
     adv: dict[tuple[str, str], list[str] | None] = {}
     if found_versions:
         adv = advisories(found_versions, errors)
-    for c in copies:
-        c["advisories"] = adv.get((str(c["library"]), str(c["version"]))) if c["version"] is not None else None
-        for m in c.get("modules", []):  # type: ignore[attr-defined]
-            m["advisories"] = adv.get((m["library"], m["version"])) if m["version"] is not None else None
+    for entry, keys in entries:
+        lists = [adv.get(k) for k in keys]
+        entry["advisories"] = None if not keys or any(x is None for x in lists) else sorted({i for x in lists for i in x or []})
     for w in warnings:
         print(f"warning: {w}", file=sys.stderr)
     for e in errors:
         print(f"warning: {e}", file=sys.stderr)
     by_key = {(c["jar"], c["library"], c["prefix"]): c for c in copies}
     if as_json:
-        print(json.dumps([{**asdict(r), **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "advisories", "scores", "modules")}} for r in results], indent=1))
+        print(json.dumps([{**asdict(r), **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "advisories", "scores", "modules")}} for r in results], indent=1))
     else:
         for r in results:
             c = by_key.get((r.jar, r.library, r.prefix), {})

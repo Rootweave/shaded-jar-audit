@@ -88,9 +88,18 @@ MODULES: dict[str, list[tuple[str, str]]] = {
     "io.netty:*": [
         ("io/netty/handler/codec/http2/", "netty-codec-http2"), ("io/netty/handler/codec/http/", "netty-codec-http"),
         ("io/netty/handler/codec/socks", "netty-codec-socks"), ("io/netty/handler/codec/dns/", "netty-codec-dns"),
-        ("io/netty/handler/codec/haproxy/", "netty-codec-haproxy"), ("io/netty/handler/codec/", "netty-codec"),
+        ("io/netty/handler/codec/haproxy/", "netty-codec-haproxy"),
+        ("io/netty/handler/codec/compression/", "netty-codec-compression"), ("io/netty/handler/codec/marshalling/", "netty-codec-marshalling"),
+        ("io/netty/handler/codec/protobuf/", "netty-codec-protobuf"),
+        ("io/netty/handler/codec/rtsp/", "netty-codec-http"), ("io/netty/handler/codec/spdy/", "netty-codec-http"),
+        ("io/netty/handler/codec/http3/", "netty-codec-http3"), ("io/netty/handler/codec/quic/", "netty-codec-classes-quic"),
+        ("io/netty/handler/codec/xml/", "netty-codec-xml"), ("io/netty/handler/codec/stomp/", "netty-codec-stomp"),
+        ("io/netty/handler/codec/mqtt/", "netty-codec-mqtt"), ("io/netty/handler/codec/redis/", "netty-codec-redis"),
+        ("io/netty/handler/codec/memcache/", "netty-codec-memcache"), ("io/netty/handler/codec/smtp/", "netty-codec-smtp"),
+        ("io/netty/handler/codec/", "netty-codec"),
         ("io/netty/handler/proxy/", "netty-handler-proxy"), ("io/netty/handler/", "netty-handler"),
         ("io/netty/buffer/", "netty-buffer"), ("io/netty/channel/epoll/", "netty-transport-classes-epoll"),
+        ("io/netty/channel/kqueue/", "netty-transport-classes-kqueue"), ("io/netty/channel/uring/", "netty-transport-classes-io_uring"),
         ("io/netty/channel/", "netty-transport"), ("io/netty/bootstrap/", "netty-transport"),
         ("io/netty/resolver/dns/", "netty-resolver-dns"), ("io/netty/resolver/", "netty-resolver"), ("io/netty/util/", "netty-common"),
     ],
@@ -126,6 +135,17 @@ def modules(library: str, normalized: list[str]) -> dict[str, list[str]]:
                 break
     return out
 
+
+#: Other artifacts that hold an artifact's classes in other releases: Netty 4.2 split netty-codec (empty from 4.2 on)
+#: into netty-codec-base, -compression, -marshalling and -protobuf; OkHttp 5 publishes its JVM classes as okhttp-jvm.
+#: A copy is compared with the artifact and each alternative; the best match wins.
+ALTERNATIVES: dict[str, list[str]] = {
+    "com.squareup.okhttp3:okhttp": ["com.squareup.okhttp3:okhttp-jvm"],
+    "io.netty:netty-codec": ["io.netty:netty-codec-base"],
+    "io.netty:netty-codec-compression": ["io.netty:netty-codec"],
+    "io.netty:netty-codec-marshalling": ["io.netty:netty-codec"],
+    "io.netty:netty-codec-protobuf": ["io.netty:netty-codec"],
+}
 
 #: Multi-artifact libraries whose modules are released together under one version (one identified module gives the
 #: others' version).
