@@ -6,6 +6,7 @@ length of each method's bytecode - stable across relocation, different across mo
 from __future__ import annotations
 
 import hashlib
+import re
 import struct
 
 
@@ -17,7 +18,8 @@ def _strip(text: str, prefix: str) -> str:
     """Undoes a relocation prefix in a constant pool string (names "a/b/C", descriptors "(La/b/C;)V")."""
     if not prefix:
         return text
-    return text.replace(prefix, "")
+    # Only where a class name starts: the whole string, or after "L" of a reference type in a descriptor/array name.
+    return re.sub(r"(^|(?:^|[(;\[)BCDFIJSZ])L)" + re.escape(prefix), r"\1", text)
 
 
 def fingerprint(data: bytes, prefix: str = "") -> tuple[str, str]:

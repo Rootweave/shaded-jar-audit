@@ -82,6 +82,8 @@ def read_jars(path: str, data: bytes | None = None, depth: int = 0, warnings: li
                 nested.append(info)
         yield jar
         if depth >= MAX_DEPTH:
+            if nested:
+                warnings.append(f"{path}: {len(nested)} jars nested deeper than {MAX_DEPTH} levels, not read")
             return
         for info in nested:
             if info.file_size > budget[0]:

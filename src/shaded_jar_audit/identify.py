@@ -28,10 +28,17 @@ def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) 
     other failures (network, HTTP errors) are None too and recorded in `errors` (the result is then incomplete)."""
     base = cache if cache is not None else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "shaded-jar-audit"
 
+    memo: dict[str, bytes | None] = {}  # maven-metadata.xml once per run
+
     def fetch(url: str) -> bytes | None:
-        cached = base / re.sub(r"[^\w.-]", "_", url.removeprefix("https://"))
-        if url.endswith(".jar") and cached.is_file():
-            return cached.read_bytes()
+        if url in memo:
+            return memo[url]
+        cached = base / re.sub(r"[^\w.-]", "_", url.removeprefix("https://"))[-200:]
+        try:
+            if url.endswith(".jar") and cached.is_file():
+                return cached.read_bytes()
+        except OSError:
+            pass
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shaded-jar-audit"}), timeout=60) as r:
                 data = r.read(MAX_JAR + 1)
@@ -46,8 +53,16 @@ def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) 
         if len(data) > MAX_JAR:
             return None
         if url.endswith(".jar"):
-            base.mkdir(parents=True, exist_ok=True)
-            cached.write_bytes(data)
+            # The cache is optional: not writable (read-only home, a file in the way) means uncached.
+            try:
+                base.mkdir(parents=True, exist_ok=True)
+                tmp = cached.with_name(cached.name + f".{os.getpid()}.tmp")
+                tmp.write_bytes(data)
+                os.replace(tmp, cached)
+            except OSError:
+                pass
+        else:
+            memo[url] = data
         return data
 
     return fetch

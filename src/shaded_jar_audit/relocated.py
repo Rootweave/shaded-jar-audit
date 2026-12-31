@@ -5,7 +5,7 @@ table below; exact versions will come from class fingerprints."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .jars import Jar
 
@@ -55,11 +55,13 @@ class Relocated:
     root: str = ""
     #: The versions the jar's pom.properties name for this library.
     metadata_versions: tuple[str, ...] = ()
+    #: The copy's class entries (each class belongs to its deepest relocation only); not in the JSON output.
+    names: tuple[str, ...] = field(default=(), repr=False)
 
 
 def relocated(jar: Jar) -> list[Relocated]:
     """The libraries of LIBRARIES whose packages appear in `jar` under another prefix."""
-    found: dict[tuple[str, str, str], int] = {}
+    found: dict[tuple[str, str, str], list[str]] = {}
     for name in jar.classes:
         # Every place a library root starts a path segment; the deepest one (a shaded copy can itself hold relocated
         # libraries: io/grpc/netty/shaded/io/netty/..., and grpc-netty-shaded's io/grpc/netty/shaded/io/grpc/...).
@@ -73,12 +75,12 @@ def relocated(jar: Jar) -> list[Relocated]:
         if best is not None:
             i, root, lib = best
             key = (lib, name[:i], root)
-            found[key] = found.get(key, 0) + 1
+            found.setdefault(key, []).append(name)
     out = []
-    for (lib, prefix, root), count in sorted(found.items()):
+    for (lib, prefix, root), names in sorted(found.items()):
         group, artifact = lib.split(":")
         named = tuple(sorted({v for g, a, v in jar.maven if g == group and (artifact == "*" or a == artifact)}))
-        out.append(Relocated(jar.path, lib, prefix, count, bool(named), root, named))
+        out.append(Relocated(jar.path, lib, prefix, len(names), bool(named), root, named, tuple(names)))
     return out
 
 
@@ -109,7 +111,13 @@ MODULES: dict[str, list[tuple[str, str]]] = {
         ("org/eclipse/jetty/security/", "jetty-security"), ("org/eclipse/jetty/util/", "jetty-util"), ("org/eclipse/jetty/webapp/", "jetty-webapp"),
     ],
     "io.grpc:*": [
-        ("io/grpc/netty/", "grpc-netty"), ("io/grpc/okhttp/", "grpc-okhttp"), ("io/grpc/protobuf/", "grpc-protobuf"),
+        ("io/grpc/netty/", "grpc-netty"), ("io/grpc/okhttp/", "grpc-okhttp"), ("io/grpc/protobuf/services/", "grpc-services"),
+        ("io/grpc/protobuf/", "grpc-protobuf"), ("io/grpc/xds/", "grpc-xds"), ("io/grpc/alts/", "grpc-alts"), ("io/grpc/auth/", "grpc-auth"),
+        ("io/grpc/services/", "grpc-services"), ("io/grpc/channelz/", "grpc-services"), ("io/grpc/reflection/", "grpc-services"),
+        ("io/grpc/binarylog/", "grpc-services"), ("io/grpc/health/", "grpc-services"), ("io/grpc/rls/", "grpc-rls"),
+        ("io/grpc/lookup/", "grpc-rls"), ("io/grpc/grpclb/", "grpc-grpclb"), ("io/grpc/lb/", "grpc-grpclb"),
+        ("io/grpc/opentelemetry/", "grpc-opentelemetry"), ("io/grpc/census/", "grpc-census"), ("io/grpc/googleapis/", "grpc-googleapis"),
+        ("io/grpc/util/", "grpc-util"), ("io/grpc/inprocess/", "grpc-inprocess"),
         ("io/grpc/stub/", "grpc-stub"), ("io/grpc/internal/", "grpc-core"), ("io/grpc/", "grpc-api"),
     ],
     "org.apache.httpcomponents:*": [
@@ -137,10 +145,14 @@ def modules(library: str, normalized: list[str]) -> dict[str, list[str]]:
 
 
 #: Other artifacts that hold an artifact's classes in other releases: Netty 4.2 split netty-codec (empty from 4.2 on)
-#: into netty-codec-base, -compression, -marshalling and -protobuf; OkHttp 5 publishes its JVM classes as okhttp-jvm.
+#: into netty-codec-base, -compression, -marshalling and -protobuf; OkHttp 5 publishes its JVM classes as okhttp-jvm;
+#: gRPC moved io/grpc/util and io/grpc/inprocess out of grpc-core.
 #: A copy is compared with the artifact and each alternative; the best match wins.
 ALTERNATIVES: dict[str, list[str]] = {
     "com.squareup.okhttp3:okhttp": ["com.squareup.okhttp3:okhttp-jvm"],
+    # gRPC split grpc-util and grpc-inprocess out of grpc-core (1.4x-1.5x).
+    "io.grpc:grpc-util": ["io.grpc:grpc-core"],
+    "io.grpc:grpc-inprocess": ["io.grpc:grpc-core"],
     "io.netty:netty-codec": ["io.netty:netty-codec-base"],
     "io.netty:netty-codec-compression": ["io.netty:netty-codec"],
     "io.netty:netty-codec-marshalling": ["io.netty:netty-codec"],

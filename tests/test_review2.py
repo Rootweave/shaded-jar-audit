@@ -1,0 +1,55 @@
+import io
+import zipfile
+
+from shaded_jar_audit.__main__ import _copy_prints
+from shaded_jar_audit.classfile import _strip
+from shaded_jar_audit.identify import default_fetcher
+from shaded_jar_audit.jars import Jar
+from shaded_jar_audit.relocated import relocated
+
+from test_review1 import corrupt_deflated
+
+
+def test_prefix_is_undone_only_where_a_class_name_starts():
+    assert _strip("a/x/C", "a/") == "x/C"
+    assert _strip("java/lang/String", "a/") == "java/lang/String"
+    assert _strip("(La/x/C;Ljava/lang/String;)[La/x/D;", "a/") == "(Lx/C;Ljava/lang/String;)[Lx/D;"
+    assert _strip("(ILa/x/C;)V", "a/") == "(ILx/C;)V"
+    assert _strip("(Lfoo/a/x/C;)V", "a/") == "(Lfoo/a/x/C;)V"
+
+
+def test_a_copy_has_only_its_own_classes():
+    # A grpc copy that holds a deeper relocated Netty copy: the Netty classes belong to the Netty copy only.
+    names = ["p/io/grpc/netty/NettyChannelBuilder.class", "p/io/grpc/netty/shaded/io/netty/buffer/ByteBuf.class"]
+    found = {r.library: r.names for r in relocated(Jar("x.jar", names, []))}
+    assert found == {"io.grpc:*": ("p/io/grpc/netty/NettyChannelBuilder.class",),
+                     "io.netty:*": ("p/io/grpc/netty/shaded/io/netty/buffer/ByteBuf.class",)}
+
+
+def test_unreadable_class_entries_are_warnings():
+    data = corrupt_deflated("p/com/google/common/base/X.class", b"\xca\xfe\xba\xbe" + b"\0" * 4000)
+    warnings: list[str] = []
+    assert _copy_prints(data, "p/", {"p/com/google/common/base/X.class"}, warnings) == {}
+    assert len(warnings) == 1
+
+
+def test_an_unwritable_cache_is_skipped(tmp_path, monkeypatch):
+    in_the_way = tmp_path / "file"
+    in_the_way.write_text("")
+    fetch = default_fetcher(cache=in_the_way / "sub", errors=[])
+    import urllib.request
+
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    calls = []
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: calls.append(req.full_url) or Answer(b"PK"))
+    assert fetch("https://repo1.maven.org/maven2/g/a/1/a-1.jar") == b"PK"
+    # maven-metadata.xml: fetched once per run.
+    assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"PK"
+    assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"PK"
+    assert len(calls) == 2

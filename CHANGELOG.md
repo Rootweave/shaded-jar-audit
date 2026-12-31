@@ -11,3 +11,9 @@
 - Robustness: corrupt/encrypted/oversized entries are warnings (exit 2), class entries capped at 4 MB, nested jars 1 GB in
   all; failed lookups recorded; deepest relocation prefix; json-simple not org.json; shared versions only by majority;
   malformed OSV answers are errors; pre-releases by version token.
+- Moved artifacts compared under both names (Netty 4.2's codec split, OkHttp 5's okhttp-jvm, grpc-util/-inprocess);
+  more Netty and gRPC module roots; ties list the equally matching releases instead of a version.
+- Review 2: a copy holds only its own classes (not a deeper relocated copy's); modules get a shared version only when
+  their own classes tie on it; the relocation prefix is undone only where class names start; an unwritable cache is
+  skipped (atomic writes); unreadable class entries and jars nested too deep are warnings (exit 2); maven-metadata.xml
+  is fetched once per run.

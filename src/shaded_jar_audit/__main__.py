@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             for r in found:
                 group, artifact = r.library.split(":")
-                copy = _copy_prints(jar.data if jar.data is not None else jar.path, r.prefix, set(c for c in jar.classes if c.startswith(r.prefix + r.root)))
+                copy = _copy_prints(jar.data if jar.data is not None else jar.path, r.prefix, set(r.names), warnings)
                 if artifact != "*":
                     ga, ident = identify_any(copy, [r.library, *ALTERNATIVES.get(r.library, [])], fetch, cache)
                     entry: dict[str, object] = {"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": ident.version, "scores": ident.scores[:3]}
@@ -74,7 +74,8 @@ def main(argv: list[str] | None = None) -> int:
                         common = ranked[0][0]
                         for m in mods:
                             # Not against the module's own classes: a tie that leaves out the common version.
-                            if m["version"] is None and common in list(m.get("candidates") or [common]):  # type: ignore[arg-type]
+                            # Only modules whose own classes match it as well as any release (a tie including it).
+                            if m["version"] is None and common in list(m.get("candidates") or []):  # type: ignore[arg-type]
                                 m["version"] = common
                                 m["from"] = "the library's other modules"
                 copies.append({"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": None, "modules": mods})
@@ -101,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: {e}", file=sys.stderr)
     by_key = {(c["jar"], c["library"], c["prefix"]): c for c in copies}
     if as_json:
-        print(json.dumps([{**asdict(r), **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "candidates", "advisories", "scores", "modules")}} for r in results], indent=1))
+        print(json.dumps([{**{k: v for k, v in asdict(r).items() if k != "names"}, **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "candidates", "advisories", "scores", "modules")}} for r in results], indent=1))
     else:
         for r in results:
             c = by_key.get((r.jar, r.library, r.prefix), {})
@@ -136,11 +137,10 @@ def _has_advisories(c: dict[str, object]) -> bool:
     return (isinstance(own, list) and len(own) > 0) or (isinstance(mods, list) and any(isinstance(m.get("advisories"), list) and len(m["advisories"]) > 0 for m in mods))
 
 
-def _copy_prints(source: bytes | str, prefix: str, classes: set[str]) -> dict[str, str]:
+def _copy_prints(source: bytes | str, prefix: str, classes: set[str], warnings: list[str]) -> dict[str, str]:
     """Normalized class name -> fingerprint for the classes under `prefix` in the jar (bytes or a path)."""
     out: dict[str, str] = {}
     import io
-    warnings: list[str] = []
     with zipfile.ZipFile(io.BytesIO(source) if isinstance(source, bytes) else source) as z:
         for name in classes:
             if name.startswith(prefix):
