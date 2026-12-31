@@ -76,16 +76,20 @@ classes identical, other releases at most 1,645), but the copy under
 which a scan of the jar's metadata does not see.
 
 Measured on the 37 fat jars (2026-12-31,
-`docs/measurements/versions-37-jars-2026-12-31.jsonl`): 177 relocated copies,
-116 with an identified version; 55 of those have a version the jar's Maven
-metadata does not name (no metadata, or metadata for another copy), and 23
-of those have OSV advisories - e.g. hive-exec 4.0.1 carries jackson-databind
-2.9.5 under `org/apache/calcite/avatica/` (70 advisories) while its metadata
-names 2.13.4.2; hbase-shaded-client 2.6.1 carries Guava 11.0.2 (its metadata
-names 33.3.0-jre); Iceberg's Spark and Flink runtimes and hive-jdbc carry
-Thrift 0.16-0.22 without metadata. A version is the release with the most
-identical classes; neighbouring patch releases often differ in a few classes
-only, so the version can be off by a patch release.
+`docs/measurements/versions-37-jars-2026-12-31.jsonl`; modules of
+multi-artifact libraries counted one by one): 341 relocated copies, 303 with
+an identified version; 169 of those have a version the jar's Maven metadata
+does not name (no metadata, or metadata for another copy), and 33 of those
+have OSV advisories - e.g. hive-exec 4.0.1 carries jackson-databind 2.9.5
+under `org/apache/calcite/avatica/` (70 advisories) while its metadata names
+2.13.4.2; hbase-shaded-client 2.6.1 carries Guava 11.0.2 (its metadata names
+33.3.0-jre) and Netty 4.1.112.Final; snowflake-jdbc 3.20.0 carries Netty
+4.1.100.Final (netty-codec-http: 19 advisories) without metadata;
+Iceberg's runtimes and hive-jdbc carry Thrift 0.16-0.22 without metadata. A
+version is the release with the most identical classes; neighbouring patch
+releases often differ in a few classes only, so the version can be off by a
+patch release (snowflake-jdbc's netty-common comes out as 4.1.111.Final
+while its other Netty modules match 4.1.100.Final).
 
 Syft 1.58.0 (which Grype uses) on the same jars lists only what the
 metadata says: hive-exec 4.0.1 - jackson-databind 2.13.4.2 (not 2.9.5 or
