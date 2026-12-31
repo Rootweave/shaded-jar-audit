@@ -70,3 +70,9 @@ def test_class_entries_compressed_like_bombs_are_warnings():
     warnings: list[str] = []
     assert _copy_prints(b.getvalue(), "p/", {"p/com/google/common/base/X.class"}, warnings) == {}
     assert len(warnings) == 1 and "not read" in warnings[0]
+
+
+def test_several_prefixes_longest_first():
+    p = ("x/shaded/", "x/shaded/io/grpc/netty/shaded/")
+    assert _strip("x/shaded/io/grpc/netty/shaded/io/grpc/netty/A", p) == "io/grpc/netty/A"
+    assert _strip("(Lx/shaded/io/grpc/Status;)V", p) == "(Lio/grpc/Status;)V"

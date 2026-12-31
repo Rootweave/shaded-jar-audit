@@ -46,11 +46,14 @@ def main(argv: list[str] | None = None) -> int:
         for jar in read_jars(f, warnings=warnings):
             found = relocated(jar)
             results.extend(found)
+            # Every relocation prefix of the jar: copies refer to each other under their own prefixes. Other copies'
+            # prefixes only with two or more segments (a one-segment prefix such as "com/" would mangle real names).
+            prefixes = tuple(sorted({r.prefix for r in found if r.prefix.count("/") >= 2}, key=len, reverse=True))
             if "--no-versions" in args:
                 continue
             for r in found:
                 group, artifact = r.library.split(":")
-                copy = _copy_prints(jar.data if jar.data is not None else jar.path, r.prefix, set(r.names), warnings)
+                copy = _copy_prints(jar.data if jar.data is not None else jar.path, (r.prefix, *[p for p in prefixes if p != r.prefix]), set(r.names), warnings)
                 if artifact != "*":
                     ga, ident = identify_any(copy, [r.library, *ALTERNATIVES.get(r.library, [])], fetch, cache)
                     entry: dict[str, object] = {"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": ident.version, "scores": ident.scores[:3]}
@@ -140,7 +143,7 @@ def _has_advisories(c: dict[str, object]) -> bool:
     return (isinstance(own, list) and len(own) > 0) or (isinstance(mods, list) and any(isinstance(m.get("advisories"), list) and len(m["advisories"]) > 0 for m in mods))
 
 
-def _copy_prints(source: bytes | str, prefix: str, classes: set[str], warnings: list[str]) -> dict[str, str]:
+def _copy_prints(source: bytes | str, prefix: str | tuple[str, ...], classes: set[str], warnings: list[str]) -> dict[str, str]:
     """Normalized class name -> fingerprint for the classes under `prefix` in the jar (bytes or a path)."""
     out: dict[str, str] = {}
     import io

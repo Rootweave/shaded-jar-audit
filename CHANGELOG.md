@@ -22,3 +22,5 @@
 - Class entries over 64 KB compressed more than 50:1 are warnings, not read (real classes in the 37 jars: at most 24:1).
 - Bouncy Castle split into bcprov/bcpkix/bcutil/bcpg (jdk18on, jdk15on before 1.71); snowflake-jdbc 4.4.2: 1.87.
 - Text output: modules whose version the jar's Maven metadata does not name say so.
+- All of a jar's relocation prefixes are undone in references (copies refer to each other under their own prefixes):
+  gcs-connector's doubly relocated grpc-netty matches 195 of 212 classes (was 111).

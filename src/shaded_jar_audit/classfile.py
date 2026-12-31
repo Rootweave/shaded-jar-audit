@@ -14,15 +14,17 @@ class ClassFormatError(ValueError):
     pass
 
 
-def _strip(text: str, prefix: str) -> str:
-    """Undoes a relocation prefix in a constant pool string (names "a/b/C", descriptors "(La/b/C;)V")."""
-    if not prefix:
+def _strip(text: str, prefix: str | tuple[str, ...]) -> str:
+    """Undoes relocation prefixes in a constant pool string (names "a/b/C", descriptors "(La/b/C;)V"); several prefixes
+    (a jar's copies relocated differently refer to each other) are tried longest first."""
+    prefixes = sorted({p for p in ((prefix,) if isinstance(prefix, str) else prefix) if p}, key=len, reverse=True)
+    if not prefixes:
         return text
     # Only where a class name starts: the whole string, or after "L" of a reference type in a descriptor/array name.
-    return re.sub(r"(^|(?:^|[(;\[)BCDFIJSZ])L)" + re.escape(prefix), r"\1", text)
+    return re.sub(r"(^|(?:^|[(;\[)BCDFIJSZ])L)(?:" + "|".join(map(re.escape, prefixes)) + ")", r"\1", text)
 
 
-def fingerprint(data: bytes, prefix: str = "") -> tuple[str, str]:
+def fingerprint(data: bytes, prefix: str | tuple[str, ...] = "") -> tuple[str, str]:
     """(normalized class name, hex digest) of a class file; `prefix` is the relocation prefix to undo (e.g.
     "org/apache/hadoop/shaded/"). Raises ClassFormatError on malformed input."""
     try:
@@ -31,7 +33,7 @@ def fingerprint(data: bytes, prefix: str = "") -> tuple[str, str]:
         raise ClassFormatError(str(e)) from e
 
 
-def _fingerprint(data: bytes, prefix: str) -> tuple[str, str]:
+def _fingerprint(data: bytes, prefix: str | tuple[str, ...]) -> tuple[str, str]:
     if len(data) < 10 or data[:4] != b"\xca\xfe\xba\xbe":
         raise ClassFormatError("not a class file")
     pos = 8
