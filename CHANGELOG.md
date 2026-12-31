@@ -19,3 +19,4 @@
   is fetched once per run.
 - A copy needs one of its library's core classes (MARKERS): packages that merely end like a library root (micrometer's
   binder/okhttp3) are not copies; no copy of the 37 measured jars is lost.
+- Class entries over 64 KB compressed more than 50:1 are warnings, not read (real classes in the 37 jars: at most 24:1).

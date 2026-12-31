@@ -61,3 +61,12 @@ def test_a_package_that_merely_ends_like_a_library_is_not_a_copy():
     assert relocated(Jar("m.jar", own, [])) == []
     copy = own + ["io/micrometer/core/instrument/binder/okhttp3/OkHttpClient.class"]
     assert [r.library for r in relocated(Jar("m.jar", copy, []))] == ["com.squareup.okhttp3:okhttp"]
+
+
+def test_class_entries_compressed_like_bombs_are_warnings():
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("p/com/google/common/base/X.class", b"\xca\xfe\xba\xbe" + b"\0" * 1_000_000)
+    warnings: list[str] = []
+    assert _copy_prints(b.getvalue(), "p/", {"p/com/google/common/base/X.class"}, warnings) == {}
+    assert len(warnings) == 1 and "not read" in warnings[0]

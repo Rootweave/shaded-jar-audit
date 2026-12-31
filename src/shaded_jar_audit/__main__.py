@@ -18,6 +18,8 @@ from .relocated import ALTERNATIVES, SHARED_VERSION, modules, relocated
 import zipfile
 
 HELP = __doc__ or ""
+#: Highest compression ratio of a class entry over 64 KB that is read.
+MAX_RATIO = 50
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,9 +147,14 @@ def _copy_prints(source: bytes | str, prefix: str, classes: set[str], warnings: 
         for name in classes:
             if name.startswith(prefix):
                 try:
-                    data = safe_read(z, z.getinfo(name), MAX_CLASS, warnings, name)
+                    info = z.getinfo(name)
                 except KeyError:
                     continue
+                # Class files compress about 2-3:1; far more is padding meant to cost time (a bomb), not a class.
+                if info.file_size > 64 * 1024 and info.file_size > MAX_RATIO * max(info.compress_size, 1):
+                    warnings.append(f"{name}: compressed {info.file_size // max(info.compress_size, 1)}:1, not read")
+                    continue
+                data = safe_read(z, info, MAX_CLASS, warnings, name)
                 if data is None:
                     continue
                 try:
