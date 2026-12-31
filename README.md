@@ -42,8 +42,13 @@ classes and more than any other release (otherwise "version not
 identified"). Libraries spread over several artifacts (Netty, Jetty, gRPC,
 Log4j, httpcomponents) are split into their modules, each identified on its
 own; for libraries whose modules share one version (all but httpcomponents),
-an identified module gives the others theirs (e.g. grpc-netty-shaded 1.86.0:
-Netty 4.2.17.Final, without metadata).
+an identified module gives the others theirs when most identified modules
+agree (e.g. grpc-netty-shaded 1.86.0: Netty 4.2.17.Final, without
+metadata). Known gaps of the module table: Netty 4.2 moved codec classes to
+new artifacts (netty-codec-base, netty-codec-compression, ...), OkHttp 5
+publishes its classes as okhttp-jvm; copies of those are not identified yet.
+Failed lookups (Maven Central, OSV) and unreadable entries make the exit
+status 2.
 
 Measured (2026-12-31, `scripts/fetch-fat-jars.sh` and
 `scripts/measure-relocated.py`; `docs/measurements/relocated-37-jars-2026-12-31.jsonl`):

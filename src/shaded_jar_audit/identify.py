@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import os
 import re
+import urllib.error
 import urllib.request
 import zipfile
 from collections.abc import Callable
@@ -22,8 +23,9 @@ CENTRAL = "https://repo1.maven.org/maven2"
 MAX_JAR = 64 * 1024 * 1024
 
 
-def default_fetcher(cache: Path | None = None) -> Fetcher:
-    """Maven Central over HTTPS, with jars cached in `cache` (default ~/.cache/shaded-jar-audit)."""
+def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) -> Fetcher:
+    """Maven Central over HTTPS, with jars cached in `cache` (default ~/.cache/shaded-jar-audit). "Not found" is None;
+    other failures (network, HTTP errors) are None too and recorded in `errors` (the result is then incomplete)."""
     base = cache if cache is not None else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "shaded-jar-audit"
 
     def fetch(url: str) -> bytes | None:
@@ -33,7 +35,13 @@ def default_fetcher(cache: Path | None = None) -> Fetcher:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shaded-jar-audit"}), timeout=60) as r:
                 data = r.read(MAX_JAR + 1)
-        except (OSError, ValueError):
+        except urllib.error.HTTPError as e:
+            if e.code != 404 and errors is not None:
+                errors.append(f"{url}: HTTP {e.code}")
+            return None
+        except (OSError, ValueError) as e:
+            if errors is not None:
+                errors.append(f"{url}: {e}")
             return None
         if len(data) > MAX_JAR:
             return None
@@ -53,7 +61,9 @@ def versions(group: str, artifact: str, fetch: Fetcher) -> list[str]:
     if data is None:
         return []
     found = re.findall(r"<version>([^<]{1,80})</version>", data.decode("utf-8", "replace"))
-    return [v for v in found if not re.search(r"(?i)(alpha|beta|rc|snapshot|-m\d|cr\d|preview|ea)", v)]
+    # Pre-releases by version token (1.0-beta2, 2.9.0.pr1, 1.0.0-pre1, 8.0.0.M2, 21-ea; not "RELEASE").
+    pre = re.compile(r"(?i)[.-](?:alpha|beta|rc|cr|m|pr|pre|preview|ea|snapshot|b)\d*(?:[.-]|$)")
+    return [v for v in found if not pre.search(v)]
 
 
 def release_prints(group: str, artifact: str, version: str, fetch: Fetcher, cache: dict[str, dict[str, str]]) -> dict[str, str] | None:

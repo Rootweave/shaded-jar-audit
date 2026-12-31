@@ -24,7 +24,7 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
-shaded-jar-audit = "shaded_jar_audit.__main__:main"
+shaded-jar-audit = "shaded_jar_audit.__main__:run"
 
 [project.urls]
 Homepage = "https://github.com/Rootweave/shaded-jar-audit"

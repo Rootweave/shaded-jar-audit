@@ -21,7 +21,8 @@ def advisories(pairs: list[tuple[str, str]], errors: list[str], post: Callable[[
                 req = urllib.request.Request("https://api.osv.dev/v1/querybatch", data=body, headers={"content-type": "application/json", "User-Agent": "shaded-jar-audit"})
                 with urllib.request.urlopen(req, timeout=60) as r:
                     text = r.read(64 * 1024 * 1024).decode()
-            results = json.loads(text).get("results")
+            answer = json.loads(text)
+            results = answer.get("results") if isinstance(answer, dict) else None
             if not isinstance(results, list) or len(results) != len(chunk):
                 raise ValueError("short answer")
         except (OSError, ValueError) as e:
@@ -30,5 +31,10 @@ def advisories(pairs: list[tuple[str, str]], errors: list[str], post: Callable[[
                 out[p] = None
             continue
         for p, res in zip(chunk, results):
-            out[p] = sorted({v["id"] for v in (res or {}).get("vulns", []) if isinstance(v, dict) and "id" in v})
+            vulns = res.get("vulns") if isinstance(res, dict) else None
+            if res is not None and not isinstance(res, dict) or (vulns is not None and not isinstance(vulns, list)):
+                errors.append(f"OSV: unexpected answer for {p[0]}@{p[1]}")
+                out[p] = None
+                continue
+            out[p] = sorted({v["id"] for v in (vulns or []) if isinstance(v, dict) and isinstance(v.get("id"), str)})
     return out

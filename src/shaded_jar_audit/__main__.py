@@ -10,7 +10,7 @@ import sys
 from dataclasses import asdict
 
 from . import __version__
-from .jars import read_jars
+from .jars import MAX_CLASS, read_jars, safe_read
 from .classfile import ClassFormatError, fingerprint
 from .identify import default_fetcher, identify
 from .osv import advisories
@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     errors: list[str] = []
     results = []
     copies: list[dict[str, object]] = []
-    fetch = default_fetcher()
+    fetch = default_fetcher(errors=errors)
     cache: dict[str, dict[str, str]] = {}
     for f in files:
         for jar in read_jars(f, warnings=warnings):
@@ -62,8 +62,11 @@ def main(argv: list[str] | None = None) -> int:
                 # Modules released together: the version most modules were identified as, for the others too.
                 if r.library in SHARED_VERSION:
                     found_v = [m["version"] for m in mods if m["version"] is not None]
-                    if found_v:
-                        common = max(set(found_v), key=found_v.count)
+                    # Only a strict majority of the identified modules gives the others their version (ties: none).
+                    counts = {v: found_v.count(v) for v in set(found_v)}
+                    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+                    if ranked and ranked[0][1] * 2 > len(found_v) and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
+                        common = ranked[0][0]
                         for m in mods:
                             if m["version"] is None:
                                 m["version"] = common
@@ -117,16 +120,33 @@ def _copy_prints(source: bytes | str, prefix: str, classes: set[str]) -> dict[st
     """Normalized class name -> fingerprint for the classes under `prefix` in the jar (bytes or a path)."""
     out: dict[str, str] = {}
     import io
+    warnings: list[str] = []
     with zipfile.ZipFile(io.BytesIO(source) if isinstance(source, bytes) else source) as z:
         for name in classes:
             if name.startswith(prefix):
                 try:
-                    n, h = fingerprint(z.read(name), prefix)
-                    out[n] = h
-                except (ClassFormatError, KeyError, zipfile.BadZipFile, OSError):
+                    data = safe_read(z, z.getinfo(name), MAX_CLASS, warnings, name)
+                except KeyError:
                     continue
+                if data is None:
+                    continue
+                try:
+                    n, h = fingerprint(data, prefix)
+                except ClassFormatError:
+                    continue
+                if n:
+                    out[n] = h
     return out
 
 
+def run() -> int:
+    """main(), with any unexpected error reported and exit status 2 (never 1, which means findings)."""
+    try:
+        return main()
+    except Exception as e:  # noqa: BLE001 - the last line of defence for untrusted input
+        print(f"shaded-jar-audit: {type(e).__name__}: {e}", file=sys.stderr)
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())

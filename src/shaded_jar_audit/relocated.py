@@ -38,6 +38,10 @@ LIBRARIES: dict[str, str] = {
 }
 
 
+#: Packages under a library root that are other libraries (org/json/simple is json-simple, not org.json).
+EXCLUDE = ("org/json/simple/",)
+
+
 @dataclass
 class Relocated:
     jar: str
@@ -57,12 +61,19 @@ def relocated(jar: Jar) -> list[Relocated]:
     """The libraries of LIBRARIES whose packages appear in `jar` under another prefix."""
     found: dict[tuple[str, str, str], int] = {}
     for name in jar.classes:
+        # Every place a library root starts a path segment; the deepest one (a shaded copy can itself hold relocated
+        # libraries: io/grpc/netty/shaded/io/netty/..., and grpc-netty-shaded's io/grpc/netty/shaded/io/grpc/...).
+        best: tuple[int, str, str] | None = None
         for root, lib in LIBRARIES.items():
             i = name.find(root)
-            if i > 0 and name[i - 1] == "/":
-                key = (lib, name[:i], root)
-                found[key] = found.get(key, 0) + 1
-                break
+            while i >= 0:
+                if i > 0 and name[i - 1] == "/" and not any(name.startswith(x, i) for x in EXCLUDE) and (best is None or i > best[0]):
+                    best = (i, root, lib)
+                i = name.find(root, i + 1)
+        if best is not None:
+            i, root, lib = best
+            key = (lib, name[:i], root)
+            found[key] = found.get(key, 0) + 1
     out = []
     for (lib, prefix, root), count in sorted(found.items()):
         group, artifact = lib.split(":")
@@ -84,7 +95,7 @@ MODULES: dict[str, list[tuple[str, str]]] = {
         ("io/netty/resolver/dns/", "netty-resolver-dns"), ("io/netty/resolver/", "netty-resolver"), ("io/netty/util/", "netty-common"),
     ],
     "org.eclipse.jetty:*": [
-        ("org/eclipse/jetty/server/", "jetty-server"), ("org/eclipse/jetty/servlet/", "jetty-servlet"), ("org/eclipse/jetty/http2/", "http2-common"),
+        ("org/eclipse/jetty/server/", "jetty-server"), ("org/eclipse/jetty/servlet/", "jetty-servlet"), ("org/eclipse/jetty/http2/", "org.eclipse.jetty.http2:http2-common"),
         ("org/eclipse/jetty/http/", "jetty-http"), ("org/eclipse/jetty/io/", "jetty-io"), ("org/eclipse/jetty/client/", "jetty-client"),
         ("org/eclipse/jetty/security/", "jetty-security"), ("org/eclipse/jetty/util/", "jetty-util"), ("org/eclipse/jetty/webapp/", "jetty-webapp"),
     ],
@@ -93,7 +104,10 @@ MODULES: dict[str, list[tuple[str, str]]] = {
         ("io/grpc/stub/", "grpc-stub"), ("io/grpc/internal/", "grpc-core"), ("io/grpc/", "grpc-api"),
     ],
     "org.apache.httpcomponents:*": [
-        ("org/apache/http/impl/client/", "httpclient"), ("org/apache/http/client/", "httpclient"), ("org/apache/http/conn/", "httpclient"),
+        ("org/apache/http/entity/mime/", "httpmime"), ("org/apache/http/nio/", "httpcore-nio"), ("org/apache/http/impl/nio/", "httpcore-nio"),
+        ("org/apache/http/impl/client/", "httpclient"), ("org/apache/http/impl/conn/", "httpclient"), ("org/apache/http/impl/cookie/", "httpclient"),
+        ("org/apache/http/impl/auth/", "httpclient"), ("org/apache/http/impl/execchain/", "httpclient"), ("org/apache/http/client/", "httpclient"),
+        ("org/apache/http/conn/", "httpclient"), ("org/apache/http/auth/", "httpclient"), ("org/apache/http/cookie/", "httpclient"),
         ("org/apache/http/", "httpcore"),
     ],
     "org.apache.logging.log4j:*": [("org/apache/logging/log4j/core/", "log4j-core"), ("org/apache/logging/log4j/", "log4j-api")],
@@ -107,7 +121,8 @@ def modules(library: str, normalized: list[str]) -> dict[str, list[str]]:
     for name in normalized:
         for root, artifact in MODULES.get(library, []):
             if name.startswith(root):
-                out.setdefault(f"{group}:{artifact}", []).append(name)
+                # An artifact of another group is written "group:artifact".
+                out.setdefault(artifact if ":" in artifact else f"{group}:{artifact}", []).append(name)
                 break
     return out
 

@@ -8,9 +8,30 @@ import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-#: Nested jars are read into memory up to this size each, and this deep.
+#: Nested jars are read into memory up to this size each, this deep, and this much in all (per top-level jar).
 MAX_NESTED = 256 * 1024 * 1024
 MAX_DEPTH = 4
+MAX_TOTAL_NESTED = 1024 * 1024 * 1024
+#: Class files larger than this are not read (real ones are far smaller).
+MAX_CLASS = 4 * 1024 * 1024
+
+
+def safe_read(z: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int, warnings: list[str], where: str) -> bytes | None:
+    """An entry's bytes, or None with a warning: too large (by its stated size, or once read), encrypted, an
+    unsupported compression, corrupt data."""
+    if info.file_size > limit:
+        warnings.append(f"{where}: larger than {limit} bytes, not read")
+        return None
+    try:
+        with z.open(info) as f:
+            data = f.read(limit + 1)
+    except Exception as e:  # zlib.error, EOFError, RuntimeError (encrypted), NotImplementedError, BadZipFile, OSError
+        warnings.append(f"{where}: not readable ({type(e).__name__}: {e})")
+        return None
+    if len(data) > limit:
+        warnings.append(f"{where}: larger than {limit} bytes, not read")
+        return None
+    return data
 
 
 @dataclass
@@ -35,12 +56,13 @@ def _properties(text: str) -> dict[str, str]:
     return out
 
 
-def read_jars(path: str, data: bytes | None = None, depth: int = 0, warnings: list[str] | None = None) -> Iterator[Jar]:
+def read_jars(path: str, data: bytes | None = None, depth: int = 0, warnings: list[str] | None = None, budget: list[int] | None = None) -> Iterator[Jar]:
     """The jar at `path` (or `data`) and every jar nested in it."""
     warnings = warnings if warnings is not None else []
+    budget = budget if budget is not None else [MAX_TOTAL_NESTED]
     try:
         z = zipfile.ZipFile(io.BytesIO(data) if data is not None else path)
-    except (zipfile.BadZipFile, OSError) as e:
+    except Exception as e:  # BadZipFile, OSError, ValueError on odd archives
         warnings.append(f"{path}: not a readable archive ({e})")
         return
     with z:
@@ -51,8 +73,9 @@ def read_jars(path: str, data: bytes | None = None, depth: int = 0, warnings: li
             if name.endswith(".class") and not name.startswith("META-INF/versions/"):
                 jar.classes.append(name)
             elif name.startswith("META-INF/maven/") and name.endswith("/pom.properties") and name.count("/") == 4:
-                if info.file_size <= 64 * 1024:
-                    p = _properties(z.read(info).decode("utf-8", "replace"))
+                raw = safe_read(z, info, 64 * 1024, warnings, f"{path}!/{name}")
+                if raw is not None:
+                    p = _properties(raw.decode("utf-8", "replace"))
                     if p.get("groupId") and p.get("artifactId") and p.get("version"):
                         jar.maven.append((p["groupId"], p["artifactId"], p["version"]))
             elif name.lower().endswith((".jar", ".war", ".ear")) and not info.is_dir():
@@ -61,12 +84,11 @@ def read_jars(path: str, data: bytes | None = None, depth: int = 0, warnings: li
         if depth >= MAX_DEPTH:
             return
         for info in nested:
-            if info.file_size > MAX_NESTED:
-                warnings.append(f"{path}!/{info.filename}: larger than {MAX_NESTED} bytes, not read")
+            if info.file_size > budget[0]:
+                warnings.append(f"{path}!/{info.filename}: nested jars over {MAX_TOTAL_NESTED} bytes in all, not read")
                 continue
-            try:
-                inner = z.read(info)
-            except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError) as e:
-                warnings.append(f"{path}!/{info.filename}: not readable ({e})")
+            inner = safe_read(z, info, MAX_NESTED, warnings, f"{path}!/{info.filename}")
+            if inner is None:
                 continue
-            yield from read_jars(f"{path}!/{info.filename}", inner, depth + 1, warnings)
+            budget[0] -= len(inner)
+            yield from read_jars(f"{path}!/{info.filename}", inner, depth + 1, warnings, budget)
