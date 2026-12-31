@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shaded-jar-audit"
+dynamic = ["version"]
+description = "Finds the Maven dependencies shaded (copied and relocated) into fat JARs, which metadata-based scanners miss, with their versions and known vulnerabilities (not released yet)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Rootweave" }]
+keywords = ["vulnerability", "jar", "shaded", "uber-jar", "fat-jar", "maven", "relocation", "sca", "sbom", "osv"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.scripts]
+shaded-jar-audit = "shaded_jar_audit.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/Rootweave/shaded-jar-audit"
+Issues = "https://github.com/Rootweave/shaded-jar-audit/issues"
+Changelog = "https://github.com/Rootweave/shaded-jar-audit/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/shaded_jar_audit/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]

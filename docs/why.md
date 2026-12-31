@@ -1,0 +1,30 @@
+# Why: shaded dependencies in fat JARs
+
+Status: started 2026-12-31 (not released).
+
+## Who needs it, how I know
+
+Teams that build, ship or deploy fat jars (Hadoop/HBase/Hive/Spark/Flink stacks, JDBC drivers, Spring Boot apps), and
+security teams scanning container images that contain them.
+- Log4Shell (2021): shaded and repackaged log4j copies were missed by scanners; MergeBase's log4j-detector scanned class
+  hashes for log4j only.
+- arXiv 2601.23020 (2026): about half of 1,808 popular Java projects contain a modified, hidden dependency with a known
+  vulnerability; metadata-based scanners miss them.
+- Measured here (docs/measurements/relocated-2026-12-31.jsonl, 8 popular fat jars): most keep the shaded
+  dependencies' pom.properties; copies without metadata in snowflake-jdbc (5 libraries), trino-jdbc, hive-exec (1).
+  A larger measurement decides whether the gap is big enough.
+
+## What exists today
+
+- Trivy: pom.properties, MANIFEST.MF, then jar hashes in its Java DB - relocated copies are not identified.
+- Syft/Grype: pom.xml/pom.properties in jars and nested jars.
+- OWASP Dependency-Check: jar metadata and hashes.
+- Unshade (research prototype, 2026): bytecode fingerprints, but needs Docker, PostgreSQL and Java 17 and an import of
+  fingerprints before scanning; xshady (2024): fingerprints to find clones on Maven Central; JarHC: hidden dependencies.
+- Commercial SCA (Sonatype, Black Duck, JFrog) fingerprint classes.
+
+## Advantage to build
+
+`pip install shaded-jar-audit`; a precomputed, daily-built index of relocation-aware class fingerprints for the Maven
+artifact versions that OSV's advisories name; scanning jars/wars/ears/nested jars and folders without a database server;
+exact versions and OSV advisories; JSON and CycloneDX output.
