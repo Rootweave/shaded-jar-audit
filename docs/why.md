@@ -13,8 +13,8 @@ security teams scanning container images that contain them.
 - Measured here (docs/measurements/relocated-37-jars-2026-12-31.jsonl): of 37 widely used fat/shaded jars, 22 contain
   relocated copies of well-known libraries without their Maven metadata (pulsar-client 12 libraries, wiremock-standalone
   9, snowflake-jdbc 5, grpc-netty-shaded Netty, ...); others keep pom.properties (hadoop-client-runtime 71). With versions
-  by class fingerprints (docs/measurements/versions-37-jars-2026-12-31.jsonl): 184 identified copies/modules have a
-  version the jar's metadata does not name, 34 of them with OSV advisories (hive-exec 4.0.1: jackson-databind 2.9.5, 70 advisories,
+  by class fingerprints (docs/measurements/versions-37-jars-2026-12-31.jsonl): 195 identified copies/modules have a
+  version the jar's metadata does not name, 35 of them with OSV advisories (hive-exec 4.0.1: jackson-databind 2.9.5, 70 advisories,
   metadata says 2.13.4.2; hbase-shaded-client 2.6.1: Guava 11.0.2, metadata says 33.3.0-jre; hadoop-client-runtime:
   Guava 27.0-jre, metadata says 32.0.1-jre).
 

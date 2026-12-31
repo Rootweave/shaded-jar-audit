@@ -118,11 +118,11 @@ which a scan of the jar's metadata does not see.
 Measured on the 37 fat jars (2026-12-31,
 `docs/measurements/versions-37-jars-2026-12-31.jsonl`; modules of
 multi-artifact libraries counted one by one; counts from
-`scripts/summarize-versions.py`): 397 relocated copies and modules, 310 with
-an identified version (89 of them modules that take it from their library's
-other modules) and 85 more that match several releases equally; 184
-of the 310 have a version the jar's Maven metadata does not name (no
-metadata, or metadata for another copy), and 34 of those have OSV advisories - e.g. hive-exec 4.0.1 carries jackson-databind 2.9.5
+`scripts/summarize-versions.py`): 397 relocated copies and modules, 340 with
+an identified version (119 of them modules that tie and take it from their
+library's other modules) and 55 more that match several releases equally;
+195 of the 340 have a version the jar's Maven metadata does not name (no
+metadata, or metadata for another copy), and 35 of those have OSV advisories - e.g. hive-exec 4.0.1 carries jackson-databind 2.9.5
 under `org/apache/calcite/avatica/` (70 advisories) while its metadata names
 2.13.4.2; hbase-shaded-client 2.6.1 carries Guava 11.0.2 (its metadata names
 33.3.0-jre) and Netty 4.1.112.Final; snowflake-jdbc 3.20.0 carries Netty
