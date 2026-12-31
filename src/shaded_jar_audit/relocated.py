@@ -166,6 +166,15 @@ MODULES: dict[str, list[tuple[str, str]]] = {
         ("org/apache/http/", "httpcore"),
     ],
     "org.apache.logging.log4j:*": [("org/apache/logging/log4j/core/", "log4j-core"), ("org/apache/logging/log4j/", "log4j-api")],
+    # Bouncy Castle: provider, PKIX (certificates, CMS, ...), utilities (OER, part of ASN.1), OpenPGP; jdk18on artifacts
+    # from 1.71 on, jdk15on before (ALTERNATIVES).
+    "org.bouncycastle:*": [
+        ("org/bouncycastle/cert/", "bcpkix-jdk18on"), ("org/bouncycastle/cms/", "bcpkix-jdk18on"), ("org/bouncycastle/operator/", "bcpkix-jdk18on"), ("org/bouncycastle/pkcs/", "bcpkix-jdk18on"), ("org/bouncycastle/tsp/", "bcpkix-jdk18on"),
+        ("org/bouncycastle/openssl/", "bcpkix-jdk18on"), ("org/bouncycastle/est/", "bcpkix-jdk18on"), ("org/bouncycastle/pkix/", "bcpkix-jdk18on"), ("org/bouncycastle/mime/", "bcpkix-jdk18on"), ("org/bouncycastle/eac/", "bcpkix-jdk18on"),
+        ("org/bouncycastle/dvcs/", "bcpkix-jdk18on"), ("org/bouncycastle/voms/", "bcpkix-jdk18on"), ("org/bouncycastle/mozilla/", "bcpkix-jdk18on"), ("org/bouncycastle/its/", "bcpkix-jdk18on"),
+        ("org/bouncycastle/oer/", "bcutil-jdk18on"), ("org/bouncycastle/openpgp/", "bcpg-jdk18on"), ("org/bouncycastle/bcpg/", "bcpg-jdk18on"),
+        ("org/bouncycastle/", "bcprov-jdk18on"),
+    ],
 }
 
 
@@ -191,6 +200,10 @@ ALTERNATIVES: dict[str, list[str]] = {
     # gRPC split grpc-util and grpc-inprocess out of grpc-core (1.4x-1.5x).
     "io.grpc:grpc-util": ["io.grpc:grpc-core"],
     "io.grpc:grpc-inprocess": ["io.grpc:grpc-core"],
+    "org.bouncycastle:bcprov-jdk18on": ["org.bouncycastle:bcprov-jdk15on"],
+    "org.bouncycastle:bcpkix-jdk18on": ["org.bouncycastle:bcpkix-jdk15on"],
+    "org.bouncycastle:bcutil-jdk18on": ["org.bouncycastle:bcutil-jdk15on"],
+    "org.bouncycastle:bcpg-jdk18on": ["org.bouncycastle:bcpg-jdk15on"],
     "io.netty:netty-codec": ["io.netty:netty-codec-base"],
     "io.netty:netty-codec-compression": ["io.netty:netty-codec"],
     "io.netty:netty-codec-marshalling": ["io.netty:netty-codec"],
@@ -199,4 +212,4 @@ ALTERNATIVES: dict[str, list[str]] = {
 
 #: Multi-artifact libraries whose modules are released together under one version (one identified module gives the
 #: others' version).
-SHARED_VERSION = {"io.netty:*", "org.eclipse.jetty:*", "io.grpc:*", "org.apache.logging.log4j:*"}
+SHARED_VERSION = {"io.netty:*", "org.eclipse.jetty:*", "io.grpc:*", "org.apache.logging.log4j:*", "org.bouncycastle:*"}

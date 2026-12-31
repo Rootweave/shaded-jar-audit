@@ -20,3 +20,5 @@
 - A copy needs one of its library's core classes (MARKERS): packages that merely end like a library root (micrometer's
   binder/okhttp3) are not copies; no copy of the 37 measured jars is lost.
 - Class entries over 64 KB compressed more than 50:1 are warnings, not read (real classes in the 37 jars: at most 24:1).
+- Bouncy Castle split into bcprov/bcpkix/bcutil/bcpg (jdk18on, jdk15on before 1.71); snowflake-jdbc 4.4.2: 1.87.
+- Text output: modules whose version the jar's Maven metadata does not name say so.

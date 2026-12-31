@@ -115,7 +115,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{r.jar}: {r.library}{version} relocated under {r.prefix} ({r.classes} classes){meta}{': ' + ', '.join(ids) if isinstance(ids, list) and ids else ''}")
             for m in c.get("modules", []):  # type: ignore[attr-defined]
                 mids = m.get("advisories")
-                print(f"  {m['library']} {m['version'] or _undecided(m).strip()}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
+                mmeta = f", the jar's Maven metadata names {'/'.join(r.metadata_versions)} only" if r.metadata and m["version"] and m["version"] not in r.metadata_versions else ""
+                print(f"  {m['library']} {m['version'] or _undecided(m).strip()}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){mmeta}{': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
         with_adv = len([c for c in copies if _has_advisories(c)])
         print(f"{len(results)} relocated copies; {sum(1 for r in results if not r.metadata)} without Maven metadata; {with_adv} with advisories.")
     if warnings or errors:
