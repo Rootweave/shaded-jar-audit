@@ -100,3 +100,32 @@ def test_several_prefixes_longest_first():
     p = ("x/shaded/", "x/shaded/io/grpc/netty/shaded/")
     assert _strip("x/shaded/io/grpc/netty/shaded/io/grpc/netty/A", p) == "io/grpc/netty/A"
     assert _strip("(Lx/shaded/io/grpc/Status;)V", p) == "(Lio/grpc/Status;)V"
+
+
+def test_a_tied_module_takes_the_shared_version_only_if_its_classes_match_it(tmp_path, monkeypatch, capsys):
+    import json as _json
+    import shaded_jar_audit.__main__ as cli
+    from shaded_jar_audit.identify import Identified
+
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for n in ("p/io/netty/buffer/ByteBuf.class", "p/io/netty/util/A.class", "p/io/netty/channel/B.class"):
+            z.writestr(n, b"x")
+    p = tmp_path / "n.jar"
+    p.write_bytes(b.getvalue())
+    prints = {"io/netty/buffer/ByteBuf": "1", "io/netty/util/A": "2", "io/netty/channel/B": "3"}
+    monkeypatch.setattr(cli, "_copy_prints", lambda source, prefix, classes, warnings: dict(prints))
+
+    def identify_any(copy, candidates, fetch, cache):
+        if "io/netty/channel/B" in copy:  # netty-transport: a tie that leaves out 4.1.2 (not compared)
+            return candidates[0], Identified(None, [("4.1.0", 1), ("4.1.1", 1)], 1, ["4.1.0", "4.1.1"])
+        return candidates[0], Identified("4.1.2", [("4.1.2", 1)], 1)
+
+    monkeypatch.setattr(cli, "identify_any", identify_any)
+    monkeypatch.setattr(cli, "advisories", lambda pairs, errors: {k: [] for k in pairs})
+    for transport_hash, expected in (("3", "4.1.2"), ("other", None)):
+        monkeypatch.setattr(cli, "release_prints", lambda g, a, v, fetch, cache, h=transport_hash: {"io/netty/channel/B": h})
+        assert cli.main(["--json", str(p)]) == 1  # no Maven metadata
+        mods = {m["library"]: m for m in _json.loads(capsys.readouterr().out)[0]["modules"]}
+        assert mods["io.netty:netty-transport"]["version"] == expected
+        assert mods["io.netty:netty-common"]["version"] == "4.1.2"
