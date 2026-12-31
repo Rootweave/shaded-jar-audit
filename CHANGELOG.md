@@ -28,6 +28,8 @@
   its build declares, not jdk15on 1.70).
 - Text: modules matched under another artifact are shown as "module (as artifact)"; each artifact counts once in the
   shared-version vote.
+- A tied module takes the shared version when its own classes match that version as well as its best release (the
+  version is compared directly; tie lists name only the releases compared).
 - Review 3: incomplete downloads (fewer bytes than Content-Length, not a zip) are errors and not cached; a broken cached
   jar is fetched again; Bouncy Castle's bcutil ASN.1 packages, bctls and bcmail; more markers (commons-io streams,
   io.grpc.Context).

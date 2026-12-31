@@ -12,7 +12,7 @@ from dataclasses import asdict
 from . import __version__
 from .jars import MAX_CLASS, read_jars, safe_read
 from .classfile import ClassFormatError, fingerprint
-from .identify import default_fetcher, identify_any
+from .identify import default_fetcher, identify_any, release_prints
 from .osv import advisories
 from .relocated import ALTERNATIVES, SHARED_VERSION, modules, relocated
 import zipfile
@@ -65,8 +65,10 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 # Several artifacts (Netty, Jetty, gRPC, ...): each module identified on its own.
                 mods = []
+                mod_prints: list[dict[str, str]] = []
                 for module, names in sorted(modules(r.library, list(copy)).items()):
-                    ga, ident = identify_any({n: copy[n] for n in names}, [module, *ALTERNATIVES.get(module, [])], fetch, cache)
+                    mod_prints.append({n: copy[n] for n in names})
+                    ga, ident = identify_any(mod_prints[-1], [module, *ALTERNATIVES.get(module, [])], fetch, cache)
                     mods.append({"library": ga, "version": ident.version, "classes": len(names), "scores": ident.scores[:3]}
                                 | ({"module": module} if ga != module else {}) | ({"candidates": ident.candidates} if ident.candidates else {}))
                 # Modules released together: the version most modules were identified as, for the others too.
@@ -78,10 +80,16 @@ def main(argv: list[str] | None = None) -> int:
                     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
                     if ranked and ranked[0][1] * 2 > len(found_v) and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
                         common = ranked[0][0]
-                        for m in mods:
-                            # Not against the module's own classes: a tie that leaves out the common version.
-                            # Only modules whose own classes match it as well as any release (a tie including it).
-                            if m["version"] is None and common in list(m.get("candidates") or []):  # type: ignore[arg-type]
+                        for m, prints in zip(mods, mod_prints):
+                            if m["version"] is not None or not m.get("candidates"):
+                                continue
+                            # Only modules whose own classes match it as well as any release compared (a tie that
+                            # includes it; ties list only the releases compared, so the common version is scored too).
+                            g, a = str(m["library"]).split(":")
+                            rp = release_prints(g, a, str(common), fetch, cache)
+                            scores: list[tuple[str, int]] = m["scores"]  # type: ignore[assignment]
+                            best = scores[0][1] if scores else 0
+                            if rp is not None and sum(1 for k, h in prints.items() if rp.get(k) == h) >= best:
                                 m["version"] = common
                                 m["from"] = "the library's other modules"
                 copies.append({"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": None, "modules": mods})
@@ -134,7 +142,7 @@ def _undecided(c: dict[str, object]) -> str:
     cands = c.get("candidates")
     if isinstance(cands, list) and cands:
         shown = " or ".join(cands[:4]) + (f" (or {len(cands) - 4} more)" if len(cands) > 4 else "")
-        return f" (version not decided: {shown} match equally)"
+        return f" (version not decided: of the releases compared, {shown} match equally)"
     return " (version not identified)"
 
 
