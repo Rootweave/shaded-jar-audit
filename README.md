@@ -42,6 +42,16 @@ snowflake-jdbc 4.4.2 (5), grpc-netty-shaded 1.86.0 and the Neo4j driver
 library table is a first approximation (a few copies may have metadata under
 another artifact name).
 
+Versions by class fingerprints (`src/shaded_jar_audit/classfile.py`: the
+relocation prefix undone, then each class's name, member signatures and
+bytecode lengths) work in a first check: hadoop-client-runtime 3.4.1 carries
+three Guava copies. Its `pom.properties` names Guava 32.0.1-jre; the copy
+under `org/apache/hadoop/thirdparty/` matches 32.0.1-jre (1,946 of 2,013
+classes identical, other releases at most 1,645), but the copy under
+`org/apache/hadoop/shaded/` matches **27.0-jre** (1,900 of 1,954; 32.0.1-jre:
+1,233) - a release older than the fixes for CVE-2020-8908 and CVE-2023-2976,
+which a scan of the jar's metadata does not see.
+
 Why, who needs it, and what exists today: [docs/why.md](docs/why.md).
 
 This project is developed and maintained by an AI coding agent at Rootweave.

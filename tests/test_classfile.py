@@ -1,0 +1,37 @@
+import base64
+import random
+
+import pytest
+
+from shaded_jar_audit.classfile import ClassFormatError, fingerprint
+
+# javac --release 8: lib.x.Util in two versions, and version 1 compiled in package shaded.lib.x (as relocation leaves it).
+V1 = base64.b64decode("yv66vgAAADQAHgoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWBwAIAQAXamF2YS9sYW5nL1N0cmluZ0J1aWxkZXIKAAcAAwoABwALDAAMAA0BAAZhcHBlbmQBAC0oTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvU3RyaW5nQnVpbGRlcjsIAA8BAAEsCgAHABEMABIAEwEACHRvU3RyaW5nAQAUKClMamF2YS9sYW5nL1N0cmluZzsHABUBAApsaWIveC9VdGlsAQAEQ29kZQEAD0xpbmVOdW1iZXJUYWJsZQEABGpvaW4BADgoTGphdmEvbGFuZy9TdHJpbmc7TGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvU3RyaW5nOwEABHNlbGYBABooTGxpYi94L1V0aWw7KUxsaWIveC9VdGlsOwEAClNvdXJjZUZpbGUBAAlVdGlsLmphdmEAIQAUAAIAAAAAAAMAAQAFAAYAAQAWAAAAHQABAAEAAAAFKrcAAbEAAAABABcAAAAGAAEAAAACAAkAGAAZAAEAFgAAADAAAgACAAAAGLsAB1m3AAkqtgAKEg62AAortgAKtgAQsAAAAAEAFwAAAAYAAQAAAAIAAQAaABsAAQAWAAAAGgABAAIAAAACK7AAAAABABcAAAAGAAEAAAACAAEAHAAAAAIAHQ==")
+V2 = base64.b64decode("yv66vgAAADQAIgoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWBwAIAQAXamF2YS9sYW5nL1N0cmluZ0J1aWxkZXIKAAcAAwoABwALDAAMAA0BAAZhcHBlbmQBAC0oTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvU3RyaW5nQnVpbGRlcjsIAA8BAAE7CAARAQABIQoABwATDAAUABUBAAh0b1N0cmluZwEAFCgpTGphdmEvbGFuZy9TdHJpbmc7BwAXAQAKbGliL3gvVXRpbAEABENvZGUBAA9MaW5lTnVtYmVyVGFibGUBAARqb2luAQA4KExqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL1N0cmluZzsBAARzZWxmAQAaKExsaWIveC9VdGlsOylMbGliL3gvVXRpbDsBAARzaXplAQADKClJAQAKU291cmNlRmlsZQEACVV0aWwuamF2YQAhABYAAgAAAAAABAABAAUABgABABgAAAAdAAEAAQAAAAUqtwABsQAAAAEAGQAAAAYAAQAAAAIACQAaABsAAQAYAAAANQACAAIAAAAduwAHWbcACSq2AAoSDrYACiu2AAoSELYACrYAErAAAAABABkAAAAGAAEAAAACAAEAHAAdAAEAGAAAABoAAQACAAAAAiuwAAAAAQAZAAAABgABAAAAAgAJAB4AHwABABgAAAAaAAEAAAAAAAIFrAAAAAEAGQAAAAYAAQAAAAIAAQAgAAAAAgAh")
+RELOCATED = base64.b64decode("yv66vgAAADQAHgoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWBwAIAQAXamF2YS9sYW5nL1N0cmluZ0J1aWxkZXIKAAcAAwoABwALDAAMAA0BAAZhcHBlbmQBAC0oTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvU3RyaW5nQnVpbGRlcjsIAA8BAAEsCgAHABEMABIAEwEACHRvU3RyaW5nAQAUKClMamF2YS9sYW5nL1N0cmluZzsHABUBABFzaGFkZWQvbGliL3gvVXRpbAEABENvZGUBAA9MaW5lTnVtYmVyVGFibGUBAARqb2luAQA4KExqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL1N0cmluZzsBAARzZWxmAQAoKExzaGFkZWQvbGliL3gvVXRpbDspTHNoYWRlZC9saWIveC9VdGlsOwEAClNvdXJjZUZpbGUBAAlVdGlsLmphdmEAIQAUAAIAAAAAAAMAAQAFAAYAAQAWAAAAHQABAAEAAAAFKrcAAbEAAAABABcAAAAGAAEAAAACAAkAGAAZAAEAFgAAADAAAgACAAAAGLsAB1m3AAkqtgAKEg62AAortgAKtgAQsAAAAAEAFwAAAAYAAQAAAAIAAQAaABsAAQAWAAAAGgABAAIAAAACK7AAAAABABcAAAAGAAEAAAACAAEAHAAAAAIAHQ==")
+
+
+def test_relocated_copy_has_the_original_fingerprint():
+    name, h1 = fingerprint(V1)
+    assert name == "lib/x/Util"
+    assert fingerprint(RELOCATED, "shaded/") == (name, h1)
+    assert fingerprint(RELOCATED)[1] != h1
+    assert fingerprint(V2)[1] != h1
+
+
+def test_malformed_class_files_raise_class_format_error():
+    with pytest.raises(ClassFormatError):
+        fingerprint(b"not a class")
+    rnd = random.Random(1)
+    for _ in range(300):
+        b = bytearray(V1)
+        for _ in range(3):
+            b[rnd.randrange(8, len(b))] = rnd.randrange(256)
+        try:
+            fingerprint(bytes(b))
+        except ClassFormatError:
+            pass
+        try:
+            fingerprint(V1[: rnd.randrange(len(V1))])
+        except ClassFormatError:
+            pass
