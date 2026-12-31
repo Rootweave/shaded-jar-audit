@@ -38,6 +38,41 @@ LIBRARIES: dict[str, str] = {
 }
 
 
+#: Classes (relative to the root) of which a copy must contain at least one: a package that merely ends like a library
+#: root (micrometer's io/micrometer/core/instrument/binder/okhttp3/) is not a copy. Several each, core classes that
+#: minimized (shade minimizeJar) copies keep.
+MARKERS: dict[str, tuple[str, ...]] = {
+    "com/google/common/": ("base/Preconditions", "base/Optional", "base/Strings", "collect/ImmutableList", "collect/Lists"),
+    "com/fasterxml/jackson/core/": ("JsonParser", "JsonFactory", "JsonToken", "JsonGenerator"),
+    "com/fasterxml/jackson/databind/": ("ObjectMapper", "JsonNode", "JsonDeserializer", "JsonSerializer"),
+    "io/netty/": ("util/ReferenceCounted", "util/internal/PlatformDependent", "buffer/ByteBuf", "channel/Channel",
+                  "handler/codec/ByteToMessageDecoder"),
+    "org/apache/commons/lang3/": ("StringUtils", "Validate", "ObjectUtils", "ArrayUtils"),
+    "org/apache/commons/io/": ("IOUtils", "FileUtils", "FilenameUtils"),
+    "org/apache/commons/codec/": ("binary/Base64", "digest/DigestUtils", "DecoderException", "BinaryEncoder", "Encoder"),
+    "org/apache/commons/compress/": ("archivers/ArchiveEntry", "compressors/CompressorInputStream", "utils/IOUtils"),
+    "org/yaml/snakeyaml/": ("Yaml", "DumperOptions", "LoaderOptions"),
+    "com/google/protobuf/": ("Message", "MessageLite", "CodedInputStream", "ByteString"),
+    "org/apache/logging/log4j/": ("LogManager", "Logger", "Level", "core/Logger", "core/LoggerContext"),
+    "io/grpc/": ("Status", "Metadata", "ManagedChannel", "internal/GrpcUtil", "netty/NettyChannelBuilder",
+                 "netty/NettyServerBuilder", "netty/GrpcSslContexts", "xds/XdsNameResolverProvider"),
+    "okhttp3/": ("OkHttpClient", "Request", "Response", "Call", "HttpUrl"),
+    "org/bouncycastle/": ("jce/provider/BouncyCastleProvider", "asn1/ASN1Object", "asn1/ASN1Primitive", "crypto/CipherParameters",
+                          "util/Arrays"),
+    "org/apache/http/": ("HttpEntity", "HttpRequest", "HttpResponse", "HttpHost", "client/HttpClient"),
+    "org/apache/avro/": ("Schema", "generic/GenericRecord", "AvroRuntimeException"),
+    "com/google/gson/": ("Gson", "JsonElement", "TypeAdapter", "JsonParser"),
+    "org/eclipse/jetty/": ("util/StringUtil", "util/BufferUtil", "server/Server", "http/HttpField", "io/EndPoint",
+                           "client/HttpClient", "util/component/LifeCycle"),
+    "org/apache/zookeeper/": ("ZooKeeper", "Watcher", "KeeperException"),
+    "net/minidev/json/": ("JSONObject", "JSONValue", "JSONArray"),
+    "com/nimbusds/jose/": ("JOSEObject", "JWSObject", "Algorithm", "JOSEException"),
+    "org/apache/thrift/": ("TException", "TBase", "protocol/TProtocol"),
+    "com/jcraft/jsch/": ("JSch", "Session", "JSchException"),
+    "org/json/": ("JSONObject", "JSONArray", "JSONException"),
+}
+
+
 #: Packages under a library root that are other libraries (org/json/simple is json-simple, not org.json).
 EXCLUDE = ("org/json/simple/",)
 
@@ -78,6 +113,9 @@ def relocated(jar: Jar) -> list[Relocated]:
             found.setdefault(key, []).append(name)
     out = []
     for (lib, prefix, root), names in sorted(found.items()):
+        present = set(names)
+        if not any(f"{prefix}{root}{m}.class" in present for m in MARKERS.get(root, ())):
+            continue
         group, artifact = lib.split(":")
         named = tuple(sorted({v for g, a, v in jar.maven if g == group and (artifact == "*" or a == artifact)}))
         out.append(Relocated(jar.path, lib, prefix, len(names), bool(named), root, named, tuple(names)))

@@ -53,3 +53,11 @@ def test_an_unwritable_cache_is_skipped(tmp_path, monkeypatch):
     assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"PK"
     assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"PK"
     assert len(calls) == 2
+
+
+def test_a_package_that_merely_ends_like_a_library_is_not_a_copy():
+    # micrometer-core's own io/micrometer/core/instrument/binder/okhttp3/ package: no OkHttp class in it.
+    own = ["io/micrometer/core/instrument/binder/okhttp3/OkHttpMetricsEventListener.class"]
+    assert relocated(Jar("m.jar", own, [])) == []
+    copy = own + ["io/micrometer/core/instrument/binder/okhttp3/OkHttpClient.class"]
+    assert [r.library for r in relocated(Jar("m.jar", copy, []))] == ["com.squareup.okhttp3:okhttp"]

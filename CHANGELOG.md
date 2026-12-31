@@ -17,3 +17,5 @@
   their own classes tie on it; the relocation prefix is undone only where class names start; an unwritable cache is
   skipped (atomic writes); unreadable class entries and jars nested too deep are warnings (exit 2); maven-metadata.xml
   is fetched once per run.
+- A copy needs one of its library's core classes (MARKERS): packages that merely end like a library root (micrometer's
+  binder/okhttp3) are not copies; no copy of the 37 measured jars is lost.

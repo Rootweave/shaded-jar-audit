@@ -31,7 +31,7 @@ def test_corrupt_entries_are_warnings_and_exit_2(tmp_path):
 
 
 def test_relocation_deepest_prefix_and_json_simple():
-    jar = Jar("x.jar", classes=["io/grpc/netty/shaded/io/grpc/Foo.class", "io/grpc/netty/shaded/io/netty/util/Version.class", "io/grpc/Server.class", "com/acme/shaded/org/json/simple/JSONObject.class", "com/acme/shaded/org/json/JSONObject.class"])
+    jar = Jar("x.jar", classes=["io/grpc/netty/shaded/io/grpc/Status.class", "io/grpc/netty/shaded/io/netty/buffer/ByteBuf.class", "io/grpc/Server.class", "com/acme/shaded/org/json/simple/JSONObject.class", "com/acme/shaded/org/json/JSONObject.class"])
     got = sorted((r.library, r.prefix) for r in relocated(jar))
     assert got == [("io.grpc:*", "io/grpc/netty/shaded/"), ("io.netty:*", "io/grpc/netty/shaded/"), ("org.json:json", "com/acme/shaded/")]
     assert [r.classes for r in relocated(jar) if r.library == "org.json:json"] == [1]

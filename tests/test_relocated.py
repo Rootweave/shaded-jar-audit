@@ -18,7 +18,7 @@ def test_relocated_with_and_without_metadata_and_nested(tmp_path):
     inner = make_jar({"org/x/shaded/com/google/gson/Gson.class": b"x", "META-INF/maven/com.google.code.gson/gson/pom.properties": b"groupId=com.google.code.gson\nartifactId=gson\nversion=2.8.0\n"})
     outer = make_jar({
         "org/apache/hadoop/shaded/com/google/common/base/Joiner.class": b"x",
-        "org/apache/hadoop/shaded/com/google/common/base/Splitter.class": b"x",
+        "org/apache/hadoop/shaded/com/google/common/base/Preconditions.class": b"x",
         "com/google/common/base/Strings.class": b"x",  # not relocated
         "BOOT-INF/lib/inner.jar": inner,
     })
