@@ -49,7 +49,10 @@ netty-codec into netty-codec-base, -compression, -marshalling and -protobuf;
 OkHttp 5 publishes its classes as okhttp-jvm. Advisories are looked up for
 both names. Modules whose classes are identical in several releases get no
 version of their own (grpc-netty-shaded 1.86.0: its netty-transport classes
-match 4.2.11, 4.2.12 and 4.2.16 equally well) and take the version most other modules agree on.
+match 4.2.11, 4.2.12 and 4.2.16 equally well) and take the version most other modules agree on. A copy that
+matches several releases equally well (at least half of its classes) gets
+no version; the releases are listed instead (trino-jdbc 484: OkHttp 5.5.0 or
+5.5.1, 335 of 397 classes identical), and no advisories are looked up for it.
 Failed lookups (Maven Central, OSV) and unreadable entries make the exit
 status 2.
 

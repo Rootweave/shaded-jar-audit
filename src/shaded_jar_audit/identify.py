@@ -98,6 +98,8 @@ class Identified:
     #: (version, identical classes) for the releases compared, best first.
     scores: list[tuple[str, int]] = field(default_factory=list)
     classes: int = 0
+    #: No version but a tie: the releases compared that match equally well (at least half of the copy's classes).
+    candidates: list[str] = field(default_factory=list)
 
 
 def identify(copy: dict[str, str], group: str, artifact: str, fetch: Fetcher, cache: dict[str, dict[str, str]] | None = None, spread: int = 12) -> Identified:
@@ -133,7 +135,8 @@ def identify(copy: dict[str, str], group: str, artifact: str, fetch: Fetcher, ca
     second = ranking[1][1] if len(ranking) > 1 else 0
     # Clearly: at least half of the copy's classes identical, and more than the runner-up.
     clear = best_n * 2 >= len(copy) and best_n > second
-    return Identified(best_v if clear else None, ranking[:5], len(copy))
+    tied = [v for v, n in ranking if n == best_n] if best_n * 2 >= len(copy) and not clear else []
+    return Identified(best_v if clear else None, ranking[:5], len(copy), [v for v in all_versions if v in tied])
 
 
 def identify_any(copy: dict[str, str], candidates: list[str], fetch: Fetcher, cache: dict[str, dict[str, str]] | None = None) -> tuple[str, Identified]:

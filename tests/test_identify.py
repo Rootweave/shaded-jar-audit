@@ -77,3 +77,19 @@ def test_identify_any_takes_the_alternative_artifact_that_matches():
                        "io.netty:netty-transport-classes-io_uring": ["io/netty/channel/uring/IoUring"]}
     assert ALTERNATIVES["io.netty:netty-codec-compression"] == ["io.netty:netty-codec"]
     assert all(ga.count(":") == 1 for ga in ALTERNATIVES) and "io.netty:*" in MODULES
+
+
+def test_a_tie_gives_candidates_not_a_version():
+    meta = b"<metadata><versioning><versions><version>1.0</version><version>1.1</version><version>2.0</version></versions></versioning></metadata>"
+    repo = {
+        "https://repo1.maven.org/maven2/lib/x/util/maven-metadata.xml": meta,
+        "https://repo1.maven.org/maven2/lib/x/util/1.0/util-1.0.jar": jar({"lib/x/Util.class": V1}),
+        "https://repo1.maven.org/maven2/lib/x/util/1.1/util-1.1.jar": jar({"lib/x/Util.class": V1}),
+        "https://repo1.maven.org/maven2/lib/x/util/2.0/util-2.0.jar": jar({"lib/x/Util.class": V2}),
+    }
+    name, h = fingerprint(RELOCATED, "shaded/")
+    r = identify({name: h}, "lib.x", "util", repo.get)
+    assert r.version is None and r.candidates == ["1.0", "1.1"]
+    # Under half of the copy's classes: no candidates either.
+    r = identify({name: h, "lib/x/Other": "1" * 24, "lib/x/More": "2" * 24}, "lib.x", "util", repo.get)
+    assert r.version is None and r.candidates == []

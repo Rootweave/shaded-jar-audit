@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
                 if artifact != "*":
                     ga, ident = identify_any(copy, [r.library, *ALTERNATIVES.get(r.library, [])], fetch, cache)
                     entry: dict[str, object] = {"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": ident.version, "scores": ident.scores[:3]}
+                    if ident.candidates:
+                        entry["candidates"] = ident.candidates
                     if ga != r.library:
                         entry["artifact"] = ga
                     copies.append(entry)
@@ -61,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
                 for module, names in sorted(modules(r.library, list(copy)).items()):
                     ga, ident = identify_any({n: copy[n] for n in names}, [module, *ALTERNATIVES.get(module, [])], fetch, cache)
                     mods.append({"library": ga, "version": ident.version, "classes": len(names), "scores": ident.scores[:3]}
-                                | ({"module": module} if ga != module else {}))
+                                | ({"module": module} if ga != module else {}) | ({"candidates": ident.candidates} if ident.candidates else {}))
                 # Modules released together: the version most modules were identified as, for the others too.
                 if r.library in SHARED_VERSION:
                     found_v = [m["version"] for m in mods if m["version"] is not None]
@@ -71,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
                     if ranked and ranked[0][1] * 2 > len(found_v) and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
                         common = ranked[0][0]
                         for m in mods:
-                            if m["version"] is None:
+                            # Not against the module's own classes: a tie that leaves out the common version.
+                            if m["version"] is None and common in list(m.get("candidates") or [common]):  # type: ignore[arg-type]
                                 m["version"] = common
                                 m["from"] = "the library's other modules"
                 copies.append({"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": None, "modules": mods})
@@ -98,23 +101,32 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: {e}", file=sys.stderr)
     by_key = {(c["jar"], c["library"], c["prefix"]): c for c in copies}
     if as_json:
-        print(json.dumps([{**asdict(r), **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "advisories", "scores", "modules")}} for r in results], indent=1))
+        print(json.dumps([{**asdict(r), **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "candidates", "advisories", "scores", "modules")}} for r in results], indent=1))
     else:
         for r in results:
             c = by_key.get((r.jar, r.library, r.prefix), {})
-            version = f" {c['version']}" if c.get("version") else (" (modules below)" if c.get("modules") else " (version not identified)" if c else "")
+            version = f" {c['version']}" if c.get("version") else (" (modules below)" if c.get("modules") else _undecided(c) if c else "")
             ids = c.get("advisories")
             # Metadata: none, or naming other versions than the copy's (it then describes another copy).
             meta = ", no Maven metadata" if not r.metadata else (f", the jar's Maven metadata names {'/'.join(r.metadata_versions)} only" if c.get("version") and c["version"] not in r.metadata_versions else "")
             print(f"{r.jar}: {r.library}{version} relocated under {r.prefix} ({r.classes} classes){meta}{': ' + ', '.join(ids) if isinstance(ids, list) and ids else ''}")
             for m in c.get("modules", []):  # type: ignore[attr-defined]
                 mids = m.get("advisories")
-                print(f"  {m['library']} {m['version'] or '(version not identified)'}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
+                print(f"  {m['library']} {m['version'] or _undecided(m).strip()}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
         with_adv = len([c for c in copies if _has_advisories(c)])
         print(f"{len(results)} relocated copies; {sum(1 for r in results if not r.metadata)} without Maven metadata; {with_adv} with advisories.")
     if warnings or errors:
         return 2
     return 1 if any(not r.metadata for r in results) or any(_has_advisories(c) for c in copies) else 0
+
+
+def _undecided(c: dict[str, object]) -> str:
+    """The text for a copy without a version: the releases it matches equally well, if any."""
+    cands = c.get("candidates")
+    if isinstance(cands, list) and cands:
+        shown = " or ".join(cands[:4]) + (f" (or {len(cands) - 4} more)" if len(cands) > 4 else "")
+        return f" (version not decided: {shown} match equally)"
+    return " (version not identified)"
 
 
 def _has_advisories(c: dict[str, object]) -> bool:
