@@ -24,3 +24,5 @@
 - Text output: modules whose version the jar's Maven metadata does not name say so.
 - All of a jar's relocation prefixes are undone in references (copies refer to each other under their own prefixes):
   gcs-connector's doubly relocated grpc-netty matches 195 of 212 classes (was 111).
+- Alternatives are ranked by identical classes first, then by a clear claim (snowflake-jdbc 3.20.0's bcpkix: 1.78.1 as
+  its build declares, not jdk15on 1.70).

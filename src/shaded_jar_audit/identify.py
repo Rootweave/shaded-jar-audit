@@ -155,14 +155,16 @@ def identify(copy: dict[str, str], group: str, artifact: str, fetch: Fetcher, ca
 
 
 def identify_any(copy: dict[str, str], candidates: list[str], fetch: Fetcher, cache: dict[str, dict[str, str]] | None = None) -> tuple[str, Identified]:
-    """The best of `identify` over several artifacts ("group:artifact"): an identified version first, then the most
-    identical classes. Returns the artifact and its result (the first artifact's when none matches)."""
+    """The best of `identify` over several artifacts ("group:artifact"): the most identical classes, then an identified
+    version. Returns the artifact and its result (the first artifact's when none matches)."""
     best: tuple[str, Identified] | None = None
     for ga in candidates:
         g, a = ga.split(":")
         ident = identify(copy, g, a, fetch, cache)
-        rank = (ident.version is not None, ident.scores[0][1] if ident.scores else -1)
-        if best is None or rank > (best[1].version is not None, best[1].scores[0][1] if best[1].scores else -1):
+        # The most identical classes first (a clear claim with fewer matches must not beat a better-matching tie:
+        # snowflake-jdbc 3.20.0's bcpkix matched jdk15on 1.70 with 543 of 903 classes, jdk18on 1.78/1.78.1 with more).
+        rank = (ident.scores[0][1] if ident.scores else -1, ident.version is not None)
+        if best is None or rank > (best[1].scores[0][1] if best[1].scores else -1, best[1].version is not None):
             best = (ga, ident)
     assert best is not None
     return best
