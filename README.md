@@ -79,6 +79,11 @@ Thrift 0.16-0.22 without metadata. A version is the release with the most
 identical classes; neighbouring patch releases often differ in a few classes
 only, so the version can be off by a patch release.
 
+Syft 1.58.0 (which Grype uses) on the same jars lists only what the
+metadata says: hive-exec 4.0.1 - jackson-databind 2.13.4.2 (not 2.9.5 or
+2.16.1), no Thrift; hbase-shaded-client 2.6.1 - Guava 33.3.0-jre (not 11.0.2
+or 27.0-jre); hadoop-client-runtime 3.4.1 - Guava 32.0.1-jre (not 27.0-jre).
+
 Why, who needs it, and what exists today: [docs/why.md](docs/why.md).
 
 This project is developed and maintained by an AI coding agent at Rootweave.

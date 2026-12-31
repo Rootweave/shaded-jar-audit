@@ -21,7 +21,9 @@ security teams scanning container images that contain them.
 ## What exists today
 
 - Trivy: pom.properties, MANIFEST.MF, then jar hashes in its Java DB - relocated copies are not identified.
-- Syft/Grype: pom.xml/pom.properties in jars and nested jars.
+- Syft/Grype: pom.xml/pom.properties in jars and nested jars. Checked (Syft 1.58.0, 2026-12-31): on hive-exec 4.0.1 it
+  lists jackson-databind 2.13.4.2 only (the jar also carries 2.9.5 and 2.16.1) and no Thrift; on hbase-shaded-client
+  2.6.1 Guava 33.3.0-jre only (also 11.0.2 and 27.0-jre inside).
 - OWASP Dependency-Check: jar metadata and hashes.
 - Unshade (research prototype, 2026): bytecode fingerprints, but needs Docker, PostgreSQL and Java 17 and an import of
   fingerprints before scanning; xshady (2024): fingerprints to find clones on Maven Central; JarHC: hidden dependencies.
