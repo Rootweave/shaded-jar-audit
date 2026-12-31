@@ -71,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
                                 | ({"module": module} if ga != module else {}) | ({"candidates": ident.candidates} if ident.candidates else {}))
                 # Modules released together: the version most modules were identified as, for the others too.
                 if r.library in SHARED_VERSION:
-                    found_v = [m["version"] for m in mods if m["version"] is not None]
+                    # Each artifact once (Netty 4.1's compression and protobuf classes are both netty-codec's).
+                    found_v = [v for _, v in dict.fromkeys((m["library"], m["version"]) for m in mods if m["version"] is not None)]
                     # Only a strict majority of the identified modules gives the others their version (ties: none).
                     counts = {v: found_v.count(v) for v in set(found_v)}
                     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -119,7 +120,8 @@ def main(argv: list[str] | None = None) -> int:
             for m in c.get("modules", []):  # type: ignore[attr-defined]
                 mids = m.get("advisories")
                 mmeta = f", the jar's Maven metadata names {'/'.join(r.metadata_versions)} only" if r.metadata and m["version"] and m["version"] not in r.metadata_versions else ""
-                print(f"  {m['library']} {m['version'] or _undecided(m).strip()}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){mmeta}{': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
+                shown = f"{m['module'].split(':')[1]} (as {m['library']})" if m.get("module") else m["library"]
+                print(f"  {shown} {m['version'] or _undecided(m).strip()}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){mmeta}{': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
         with_adv = len([c for c in copies if _has_advisories(c)])
         print(f"{len(results)} relocated copies; {sum(1 for r in results if not r.metadata)} without Maven metadata; {with_adv} with advisories.")
     if warnings or errors:
