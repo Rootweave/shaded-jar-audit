@@ -27,13 +27,20 @@ metadata. No versions yet.
 uv run python -m shaded_jar_audit JAR... [--json]
 ```
 
-Measured (2026-12-31, `docs/measurements/relocated-2026-12-31.jsonl`, 8
-popular fat jars from Maven Central): most keep the shaded dependencies'
-`pom.properties` (hadoop-client-runtime, hbase-shaded-client, hive-exec);
-relocated copies without Maven metadata: snowflake-jdbc 3.20.0 (5:
-nimbus-jose-jwt, gRPC, Netty, json-smart, ...), trino-jdbc 468 (OkHttp),
-hive-exec 4.0.1 (Parquet's shaded Thrift). Draft; whether this becomes the
-project depends on a larger measurement.
+Measured (2026-12-31, `scripts/fetch-fat-jars.sh` and
+`scripts/measure-relocated.py`; `docs/measurements/relocated-37-jars-2026-12-31.jsonl`):
+of 37 widely used fat/shaded jars from Maven Central (current releases of
+JDBC drivers, Hadoop/HBase/Hive/Iceberg/Hudi/Parquet bundles, AWS SDK
+bundles, Pulsar clients, grpc-netty-shaded, standalone servers), 30 contain
+relocated copies of well-known libraries, and 22 contain relocated copies
+whose Maven metadata is gone - e.g. pulsar-client 5.0.2 (12 libraries:
+Jackson, Guava, Netty, Avro, SnakeYAML, ...), wiremock-standalone (9),
+snowflake-jdbc 4.4.2 (5), grpc-netty-shaded 1.86.0 and the Neo4j driver
+(Netty), presto/trino JDBC (OkHttp), Iceberg/Parquet/Hive bundles
+(Thrift). Many others keep the shaded libraries' `pom.properties`
+(hadoop-client-runtime: 71), which metadata-based scanners read. The
+library table is a first approximation (a few copies may have metadata under
+another artifact name).
 
 Why, who needs it, and what exists today: [docs/why.md](docs/why.md).
 

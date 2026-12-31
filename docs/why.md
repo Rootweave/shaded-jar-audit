@@ -10,9 +10,9 @@ security teams scanning container images that contain them.
   hashes for log4j only.
 - arXiv 2601.23020 (2026): about half of 1,808 popular Java projects contain a modified, hidden dependency with a known
   vulnerability; metadata-based scanners miss them.
-- Measured here (docs/measurements/relocated-2026-12-31.jsonl, 8 popular fat jars): most keep the shaded
-  dependencies' pom.properties; copies without metadata in snowflake-jdbc (5 libraries), trino-jdbc, hive-exec (1).
-  A larger measurement decides whether the gap is big enough.
+- Measured here (docs/measurements/relocated-37-jars-2026-12-31.jsonl): of 37 widely used fat/shaded jars, 22 contain
+  relocated copies of well-known libraries without their Maven metadata (pulsar-client 12 libraries, wiremock-standalone
+  9, snowflake-jdbc 5, grpc-netty-shaded Netty, ...); others keep pom.properties (hadoop-client-runtime 71).
 
 ## What exists today
 
