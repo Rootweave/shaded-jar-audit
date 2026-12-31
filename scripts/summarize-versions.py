@@ -2,13 +2,15 @@
 
 A unit is a relocated copy, or each module of a multi-artifact copy (Netty, Jetty, ...). Identified: a version (own
 or from the library's other modules). Hidden: identified, and the version is not among the versions the jar's Maven
-metadata names for that library. Tied: no version, but candidates (releases that match equally well)."""
+metadata names for that library. Tied: no version, but candidates (releases that match equally well). A
+unit counts once per jar, prefix, artifact and version."""
 
 import json
 import sys
 
 units = identified = hidden = hidden_adv = tied = 0
 examples = []
+seen = set()
 for path in sys.argv[1:]:
     try:
         rows = json.load(open(path))
@@ -16,6 +18,11 @@ for path in sys.argv[1:]:
         continue
     for r in rows:
         for u in r.get("modules") or [r]:
+            # Modules that resolve to the same artifact (Netty 4.1's compression classes are netty-codec's) count once.
+            key = (r["jar"], r["prefix"], u["library"], u.get("version"))
+            if key in seen:
+                continue
+            seen.add(key)
             units += 1
             v = u.get("version")
             if v is None:
