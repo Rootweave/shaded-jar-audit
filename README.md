@@ -1,60 +1,91 @@
 # shaded-jar-audit
 
-**Not released yet.** Work in progress; nothing is published on PyPI.
+**Not released yet.** Nothing is published on PyPI yet; until then run it from a checkout:
+`uv run shaded-jar-audit JAR...`.
+
+Finds the relocated ("shaded") copies of well-known Java libraries inside fat
+jars, identifies their versions from their classes, and reports their OSV
+advisories - including copies whose Maven metadata is missing or describes a
+different copy.
 
 Fat JARs (uber jars, shaded jars) copy their dependencies' classes into
 themselves and often relocate them (maven-shade-plugin:
 `com/google/common` becomes `org/apache/hadoop/shaded/com/google/common`),
 usually without the dependencies' Maven metadata. Scanners that identify
 Java dependencies by `pom.properties`, manifests or jar hashes (Trivy,
-Syft/Grype, OWASP Dependency-Check) do not see those copies - Log4Shell
-showed what that means.
+Syft/Grype, OWASP Dependency-Check) report what the metadata says, so they
+miss those copies or report the wrong version for them.
 
-shaded-jar-audit will find the relocated copies of Maven artifacts in jars,
-wars, ears and the jars nested in them, identify their exact versions by
-relocation-aware class fingerprints (an index built daily from the artifact
-versions OSV's Maven advisories name), and report their advisories - with
-`pip install`, no database server.
-
-## On `main` so far
-
-Relocated copies of widely shaded libraries (Guava, Jackson, Netty,
-protobuf, gRPC, Gson, commons-*, httpclient, Thrift, nimbus-jose-jwt,
-json-smart, ...) in jars and nested jars; whether the jar's Maven metadata
-covers them; their versions by class fingerprints (releases downloaded from
-Maven Central on demand and cached); OSV advisories.
+## Install and run
 
 ```
-uv run python -m shaded_jar_audit JAR... [--json] [--no-versions]
+pipx install shaded-jar-audit        # or: uv tool install shaded-jar-audit
+shaded-jar-audit some-fat.jar [more.jar ...] [--json] [--no-versions]
 ```
 
-Example (hadoop-client-runtime 3.4.1, excerpt):
+Python 3.11 or later, no other dependencies. jars, wars, ears and the jars
+nested in them (up to 4 levels) are read.
+
+Exit status: 0 nothing found; 1 relocated copies without Maven metadata or
+with advisories; 2 a file could not be read, a lookup failed (Maven Central,
+OSV), or wrong usage.
+
+## Example
+
+hadoop-client-runtime 3.4.1 (excerpt):
 
 ```
 com.google.guava:guava 27.0-jre relocated under org/apache/hadoop/shaded/ (1954 classes), the jar's Maven metadata names 32.0.1-jre only: GHSA-5mg8-w23w-74h3, GHSA-7g45-4rm6-3mm3, GHSA-xxph-c9ww-hj94
 com.google.guava:guava 32.0.1-jre relocated under org/apache/hadoop/thirdparty/ (2013 classes): GHSA-xxph-c9ww-hj94
-com.fasterxml.jackson.core:jackson-databind 2.12.7.1 relocated under org/apache/hadoop/shaded/ (700 classes): GHSA-3wrr-7qpf-2prh, ... (11 advisories)
 ```
 
-Versions come from a spread of releases and their neighbours; a version is
-claimed only when the best release matches at least half of the copy's
-classes and more than any other release (otherwise "version not
-identified"). Libraries spread over several artifacts (Netty, Jetty, gRPC,
-Log4j, httpcomponents) are split into their modules, each identified on its
-own; for libraries whose modules share one version (all but httpcomponents),
-an identified module gives the others theirs when most identified modules
-agree (e.g. grpc-netty-shaded 1.86.0: Netty 4.2.17.Final, without
-metadata). Artifacts that moved are compared under both names: Netty 4.2 split
-netty-codec into netty-codec-base, -compression, -marshalling and -protobuf;
-OkHttp 5 publishes its classes as okhttp-jvm. Advisories are looked up for
-both names. Modules whose classes are identical in several releases get no
-version of their own (grpc-netty-shaded 1.86.0: its netty-transport classes
-match 4.2.11, 4.2.12 and 4.2.16 equally well) and take the version most other modules agree on. A copy that
-matches several releases equally well (at least half of its classes) gets
-no version; the releases are listed instead (trino-jdbc 484: OkHttp 5.5.0 or
-5.5.1, 335 of 397 classes identical), and no advisories are looked up for it.
-Failed lookups (Maven Central, OSV) and unreadable entries make the exit
-status 2.
+The jar's `pom.properties` names Guava 32.0.1-jre, which is what
+metadata-based scanners report. The copy under `org/apache/hadoop/shaded/`
+matches 27.0-jre (1,900 of 1,954 classes identical; 32.0.1-jre: 1,233).
+
+## How it works
+
+1. **Relocated copies**: class paths that end in a known library's package
+   (`.../com/google/common/...`) under a prefix, with at least one of the
+   library's core classes (`base/Preconditions`, ...) - a package that merely
+   ends like a library is not a copy. The table covers 24 widely shaded
+   libraries (Guava, Jackson, Netty, protobuf, gRPC, Gson, Bouncy Castle,
+   commons-*, httpclient, Thrift, OkHttp, Jetty, Avro, nimbus-jose-jwt,
+   json-smart, ...). A copy inside a copy belongs to the deeper one.
+2. **Fingerprints**: the jar's relocation prefixes are undone in each
+   class's constant pool (where class names start); a class's fingerprint is
+   its name, its members' names and signatures and the length of each
+   method's bytecode.
+3. **Versions**: the copy's fingerprints are compared with releases of the
+   artifact downloaded from Maven Central (a spread of releases, then the
+   neighbours of the best; cached in `~/.cache/shaded-jar-audit`). A version
+   is claimed only when the best release matches at least half of the copy's
+   classes and more than any other release; a tie lists the releases instead
+   and claims none. Libraries spread over several artifacts (Netty, Jetty,
+   gRPC, Bouncy Castle, Log4j, httpcomponents) are identified module by
+   module; a module that ties takes the version most other modules were
+   identified as, if it is among its tied releases. Artifacts that moved are
+   compared under both names (Netty 4.2's codec split, OkHttp 5's
+   okhttp-jvm, Bouncy Castle's jdk15on/jdk18on).
+4. **Advisories**: OSV's Maven ecosystem for each identified version (under
+   both names for moved artifacts).
+
+## Limitations
+
+- Only libraries in the table are found; a library relocated without its
+  package structure, or one not in the table, is not reported.
+- Neighbouring patch releases often differ in a few classes only; the
+  version can be off by a patch release, and ties are common.
+- The first run downloads releases from Maven Central (several MB per
+  release compared); later runs use the cache.
+- Copies trimmed by tools such as ProGuard (renamed members) do not match.
+- Pre-releases are not compared; a copy of one may be matched to the nearest
+  release if that release shares at least half of its classes.
+- Text output and exit status 1 cover copies without Maven metadata and
+  copies with advisories; a copy whose metadata names another version (and
+  that has no advisories) is reported but does not change the exit status.
+
+## Measurements
 
 Measured (2026-12-31, `scripts/fetch-fat-jars.sh` and
 `scripts/measure-relocated.py`; `docs/measurements/relocated-37-jars-2026-12-31.jsonl`):
