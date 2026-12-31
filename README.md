@@ -48,8 +48,8 @@ metadata). Artifacts that moved are compared under both names: Netty 4.2 split
 netty-codec into netty-codec-base, -compression, -marshalling and -protobuf;
 OkHttp 5 publishes its classes as okhttp-jvm. Advisories are looked up for
 both names. Modules whose classes are identical in several releases get no
-version of their own (grpc-netty-shaded 1.86.0: netty-transport is identical
-in 4.2.11-4.2.16) and take the version most other modules agree on.
+version of their own (grpc-netty-shaded 1.86.0: its netty-transport classes
+match 4.2.11, 4.2.12 and 4.2.16 equally well) and take the version most other modules agree on.
 Failed lookups (Maven Central, OSV) and unreadable entries make the exit
 status 2.
 
