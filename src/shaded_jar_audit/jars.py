@@ -21,6 +21,8 @@ class Jar:
     path: str
     classes: list[str] = field(default_factory=list)
     maven: list[tuple[str, str, str]] = field(default_factory=list)
+    #: The archive's bytes when it was read into memory (nested jars), else None (read from `path`).
+    data: bytes | None = None
 
 
 def _properties(text: str) -> dict[str, str]:
@@ -42,7 +44,7 @@ def read_jars(path: str, data: bytes | None = None, depth: int = 0, warnings: li
         warnings.append(f"{path}: not a readable archive ({e})")
         return
     with z:
-        jar = Jar(path)
+        jar = Jar(path, data=data)
         nested: list[zipfile.ZipInfo] = []
         for info in z.infolist():
             name = info.filename

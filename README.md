@@ -18,14 +18,29 @@ versions OSV's Maven advisories name), and report their advisories - with
 
 ## On `main` so far
 
-A first slice: relocated copies of widely shaded libraries (Guava, Jackson,
-Netty, protobuf, gRPC, Gson, commons-*, httpclient, Thrift, nimbus-jose-jwt,
-json-smart, ...) by package, and whether the jar still carries their Maven
-metadata. No versions yet.
+Relocated copies of widely shaded libraries (Guava, Jackson, Netty,
+protobuf, gRPC, Gson, commons-*, httpclient, Thrift, nimbus-jose-jwt,
+json-smart, ...) in jars and nested jars; whether the jar's Maven metadata
+covers them; their versions by class fingerprints (releases downloaded from
+Maven Central on demand and cached); OSV advisories.
 
 ```
-uv run python -m shaded_jar_audit JAR... [--json]
+uv run python -m shaded_jar_audit JAR... [--json] [--no-versions]
 ```
+
+Example (hadoop-client-runtime 3.4.1, excerpt):
+
+```
+com.google.guava:guava 27.0-jre relocated under org/apache/hadoop/shaded/ (1954 classes), the jar's Maven metadata names 32.0.1-jre only: GHSA-5mg8-w23w-74h3, GHSA-7g45-4rm6-3mm3, GHSA-xxph-c9ww-hj94
+com.google.guava:guava 32.0.1-jre relocated under org/apache/hadoop/thirdparty/ (2013 classes): GHSA-xxph-c9ww-hj94
+com.fasterxml.jackson.core:jackson-databind 2.12.7.1 relocated under org/apache/hadoop/shaded/ (700 classes): GHSA-3wrr-7qpf-2prh, ... (11 advisories)
+```
+
+Versions come from a spread of releases and their neighbours; a version is
+claimed only when the best release matches at least half of the copy's
+classes and more than any other release (otherwise "version not
+identified"). Libraries spread over several artifacts (Netty, Jetty, gRPC,
+httpcomponents) are not identified yet.
 
 Measured (2026-12-31, `scripts/fetch-fat-jars.sh` and
 `scripts/measure-relocated.py`; `docs/measurements/relocated-37-jars-2026-12-31.jsonl`):

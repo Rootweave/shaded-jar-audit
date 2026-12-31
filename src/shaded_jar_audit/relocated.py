@@ -47,21 +47,25 @@ class Relocated:
     classes: int
     #: The jar carries pom.properties for this library.
     metadata: bool
+    #: The library's package root (e.g. com/google/common/).
+    root: str = ""
+    #: The versions the jar's pom.properties name for this library.
+    metadata_versions: tuple[str, ...] = ()
 
 
 def relocated(jar: Jar) -> list[Relocated]:
     """The libraries of LIBRARIES whose packages appear in `jar` under another prefix."""
-    found: dict[tuple[str, str], int] = {}
+    found: dict[tuple[str, str, str], int] = {}
     for name in jar.classes:
         for root, lib in LIBRARIES.items():
             i = name.find(root)
             if i > 0 and name[i - 1] == "/":
-                key = (lib, name[:i])
+                key = (lib, name[:i], root)
                 found[key] = found.get(key, 0) + 1
                 break
     out = []
-    for (lib, prefix), count in sorted(found.items()):
+    for (lib, prefix, root), count in sorted(found.items()):
         group, artifact = lib.split(":")
-        metadata = any(g == group and (artifact == "*" or a == artifact) for g, a, _ in jar.maven)
-        out.append(Relocated(jar.path, lib, prefix, count, metadata))
+        named = tuple(sorted({v for g, a, v in jar.maven if g == group and (artifact == "*" or a == artifact)}))
+        out.append(Relocated(jar.path, lib, prefix, count, bool(named), root, named))
     return out

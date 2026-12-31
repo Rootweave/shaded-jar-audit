@@ -1,0 +1,126 @@
+"""The version of a relocated copy: its classes' fingerprints compared with the releases of the Maven artifact (from
+Maven Central, cached): first a spread of releases, then the neighbours of the best one. The best release must match
+clearly (most identical classes, and at least half of the copy's classes) or no version is claimed."""
+
+from __future__ import annotations
+
+import io
+import os
+import re
+import urllib.request
+import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .classfile import ClassFormatError, fingerprint
+
+#: A fetcher returns the bytes at a URL, or None (not found / not readable).
+Fetcher = Callable[[str], bytes | None]
+
+CENTRAL = "https://repo1.maven.org/maven2"
+MAX_JAR = 64 * 1024 * 1024
+
+
+def default_fetcher(cache: Path | None = None) -> Fetcher:
+    """Maven Central over HTTPS, with jars cached in `cache` (default ~/.cache/shaded-jar-audit)."""
+    base = cache if cache is not None else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "shaded-jar-audit"
+
+    def fetch(url: str) -> bytes | None:
+        cached = base / re.sub(r"[^\w.-]", "_", url.removeprefix("https://"))
+        if url.endswith(".jar") and cached.is_file():
+            return cached.read_bytes()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shaded-jar-audit"}), timeout=60) as r:
+                data = r.read(MAX_JAR + 1)
+        except (OSError, ValueError):
+            return None
+        if len(data) > MAX_JAR:
+            return None
+        if url.endswith(".jar"):
+            base.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(data)
+        return data
+
+    return fetch
+
+
+def versions(group: str, artifact: str, fetch: Fetcher) -> list[str]:
+    """The artifact's releases (maven-metadata.xml), oldest first as listed; pre-releases left out."""
+    if not re.fullmatch(r"[\w.-]+", group) or not re.fullmatch(r"[\w.-]+", artifact):
+        return []
+    data = fetch(f"{CENTRAL}/{group.replace('.', '/')}/{artifact}/maven-metadata.xml")
+    if data is None:
+        return []
+    found = re.findall(r"<version>([^<]{1,80})</version>", data.decode("utf-8", "replace"))
+    return [v for v in found if not re.search(r"(?i)(alpha|beta|rc|snapshot|-m\d|cr\d|preview|ea)", v)]
+
+
+def release_prints(group: str, artifact: str, version: str, fetch: Fetcher, cache: dict[str, dict[str, str]]) -> dict[str, str] | None:
+    """Class name -> fingerprint for a release's jar (None if not readable)."""
+    key = f"{group}:{artifact}:{version}"
+    if key in cache:
+        return cache[key]
+    if not re.fullmatch(r"[\w.+-]+", version):
+        return None
+    data = fetch(f"{CENTRAL}/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar")
+    if data is None:
+        return None
+    out: dict[str, str] = {}
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                if info.filename.endswith(".class") and not info.filename.startswith("META-INF/") and info.file_size <= 4 * 1024 * 1024:
+                    try:
+                        name, h = fingerprint(z.read(info))
+                        out[name] = h
+                    except ClassFormatError:
+                        continue
+    except zipfile.BadZipFile:
+        return None
+    cache[key] = out
+    return out
+
+
+@dataclass
+class Identified:
+    version: str | None
+    #: (version, identical classes) for the releases compared, best first.
+    scores: list[tuple[str, int]] = field(default_factory=list)
+    classes: int = 0
+
+
+def identify(copy: dict[str, str], group: str, artifact: str, fetch: Fetcher, cache: dict[str, dict[str, str]] | None = None, spread: int = 12) -> Identified:
+    """The release of group:artifact whose classes match `copy` (normalized class name -> fingerprint) best."""
+    cache = cache if cache is not None else {}
+    all_versions = versions(group, artifact, fetch)
+    if not all_versions or not copy:
+        return Identified(None, [], len(copy))
+    scored: dict[str, int] = {}
+
+    def score(v: str) -> None:
+        if v in scored:
+            return
+        p = release_prints(group, artifact, v, fetch, cache)
+        if p is not None:
+            scored[v] = sum(1 for k, h in copy.items() if p.get(k) == h)
+
+    step = max(1, len(all_versions) // spread)
+    for v in all_versions[::step] + all_versions[-1:]:
+        score(v)
+    # Refine: the neighbours of the best release so far (twice: the best can move).
+    for _ in range(2):
+        if not scored:
+            break
+        best = max(scored, key=lambda v: scored[v])
+        i = all_versions.index(best)
+        for v in all_versions[max(0, i - step):i + step + 1]:
+            score(v)
+    ranking = sorted(scored.items(), key=lambda kv: -kv[1])
+    if not ranking:
+        return Identified(None, [], len(copy))
+    best_v, best_n = ranking[0]
+    second = ranking[1][1] if len(ranking) > 1 else 0
+    # Clearly: at least half of the copy's classes identical, and more than the runner-up.
+    clear = best_n * 2 >= len(copy) and best_n > second
+    return Identified(best_v if clear else None, ranking[:5], len(copy))
