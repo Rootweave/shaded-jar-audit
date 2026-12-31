@@ -33,13 +33,23 @@ def test_unreadable_class_entries_are_warnings():
     assert len(warnings) == 1
 
 
-def test_an_unwritable_cache_is_skipped(tmp_path, monkeypatch):
+def test_an_unwritable_cache_is_skipped_and_incomplete_downloads_are_errors(tmp_path, monkeypatch):
     in_the_way = tmp_path / "file"
     in_the_way.write_text("")
-    fetch = default_fetcher(cache=in_the_way / "sub", errors=[])
+    errors: list[str] = []
+    fetch = default_fetcher(cache=in_the_way / "sub", errors=errors)
     import urllib.request
 
+    zipped = io.BytesIO()
+    with zipfile.ZipFile(zipped, "w") as z:
+        z.writestr("a/A.class", b"x")
+    good = zipped.getvalue()
+
     class Answer(io.BytesIO):
+        def __init__(self, data, length):
+            super().__init__(data)
+            self.headers = {"Content-Length": str(length)}
+
         def __enter__(self):
             return self
 
@@ -47,12 +57,26 @@ def test_an_unwritable_cache_is_skipped(tmp_path, monkeypatch):
             return False
 
     calls = []
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: calls.append(req.full_url) or Answer(b"PK"))
-    assert fetch("https://repo1.maven.org/maven2/g/a/1/a-1.jar") == b"PK"
+    answers = {"a-1.jar": (good, len(good)), "maven-metadata.xml": (b"<m/>", 4), "a-2.jar": (good[:20], len(good))}
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: calls.append(req.full_url) or Answer(*answers[req.full_url.rsplit("/", 1)[1]]))
+    assert fetch("https://repo1.maven.org/maven2/g/a/1/a-1.jar") == good
     # maven-metadata.xml: fetched once per run.
-    assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"PK"
-    assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"PK"
-    assert len(calls) == 2
+    assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"<m/>"
+    assert fetch("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") == b"<m/>"
+    assert len(calls) == 2 and errors == []
+    # Fewer bytes than promised (a dropped connection): an error, not a release without classes.
+    assert fetch("https://repo1.maven.org/maven2/g/a/2/a-2.jar") is None
+    assert len(errors) == 1 and "incomplete" in errors[0]
+
+
+def test_a_broken_cached_jar_is_fetched_again(tmp_path, monkeypatch):
+    fetch = default_fetcher(cache=tmp_path, errors=[])
+    url = "https://repo1.maven.org/maven2/g/a/1/a-1.jar"
+    (tmp_path / "repo1.maven.org_maven2_g_a_1_a-1.jar").write_bytes(b"PK broken")
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: (_ for _ in ()).throw(OSError("offline")))
+    assert fetch(url) is None
+    assert not (tmp_path / "repo1.maven.org_maven2_g_a_1_a-1.jar").exists()
 
 
 def test_a_package_that_merely_ends_like_a_library_is_not_a_copy():

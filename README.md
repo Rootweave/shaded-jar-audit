@@ -63,8 +63,11 @@ matches 27.0-jre (1,900 of 1,954 classes identical; 32.0.1-jre: 1,233).
    classes and more than any other release; a tie lists the releases instead
    and claims none. Libraries spread over several artifacts (Netty, Jetty,
    gRPC, Bouncy Castle, Log4j, httpcomponents) are identified module by
-   module; a module that ties takes the version most other modules were
-   identified as, if it is among its tied releases. Artifacts that moved are
+   module; for libraries whose modules share one version (all of these but
+   httpcomponents), a module that ties takes the version a strict majority
+   of the identified modules agree on, if that version is among its tied
+   releases (counted as identified, marked "from the library's other
+   modules"). Artifacts that moved are
    compared under both names (Netty 4.2's codec split, OkHttp 5's
    okhttp-jvm, Bouncy Castle's jdk15on/jdk18on).
 4. **Advisories**: OSV's Maven ecosystem for each identified version (under
@@ -116,19 +119,21 @@ Measured on the 37 fat jars (2026-12-31,
 `docs/measurements/versions-37-jars-2026-12-31.jsonl`; modules of
 multi-artifact libraries counted one by one; counts from
 `scripts/summarize-versions.py`): 397 relocated copies and modules, 310 with
-an identified version and 85 more that match several releases equally; 184
+an identified version (89 of them modules that take it from their library's
+other modules) and 85 more that match several releases equally; 184
 of the 310 have a version the jar's Maven metadata does not name (no
 metadata, or metadata for another copy), and 34 of those have OSV advisories - e.g. hive-exec 4.0.1 carries jackson-databind 2.9.5
 under `org/apache/calcite/avatica/` (70 advisories) while its metadata names
 2.13.4.2; hbase-shaded-client 2.6.1 carries Guava 11.0.2 (its metadata names
 33.3.0-jre) and Netty 4.1.112.Final; snowflake-jdbc 3.20.0 carries Netty
-4.1.100.Final (netty-codec-http: 19 advisories) and Bouncy Castle 1.78.1
+4.1.100.Final (netty-codec-http, whose own classes tie between 4.1.99 and
+4.1.101, takes 4.1.100.Final from the other modules: 19 advisories) and Bouncy Castle 1.78.1
 (bcprov: 6 advisories) without metadata;
 Iceberg's runtimes and hive-jdbc carry Thrift 0.16-0.22 without metadata. A
 version is the release with the most identical classes; neighbouring patch
 releases often differ in a few classes only, so the version can be off by a
-patch release (snowflake-jdbc's netty-common comes out as 4.1.111.Final
-while its other Netty modules match 4.1.100.Final).
+patch release (hadoop's Guava copy: 27.0-jre 1,900 classes, 27.0.1-jre
+1,898).
 
 Syft 1.58.0 (which Grype uses) on the same jars lists only what the
 metadata says: hive-exec 4.0.1 - jackson-databind 2.13.4.2 (not 2.9.5 or

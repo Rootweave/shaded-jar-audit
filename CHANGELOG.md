@@ -26,3 +26,6 @@
   gcs-connector's doubly relocated grpc-netty matches 195 of 212 classes (was 111).
 - Alternatives are ranked by identical classes first, then by a clear claim (snowflake-jdbc 3.20.0's bcpkix: 1.78.1 as
   its build declares, not jdk15on 1.70).
+- Review 3: incomplete downloads (fewer bytes than Content-Length, not a zip) are errors and not cached; a broken cached
+  jar is fetched again; Bouncy Castle's bcutil ASN.1 packages, bctls and bcmail; more markers (commons-io streams,
+  io.grpc.Context).

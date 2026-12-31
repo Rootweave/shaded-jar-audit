@@ -36,12 +36,16 @@ def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) 
         cached = base / re.sub(r"[^\w.-]", "_", url.removeprefix("https://"))[-200:]
         try:
             if url.endswith(".jar") and cached.is_file():
-                return cached.read_bytes()
+                kept = cached.read_bytes()
+                if zipfile.is_zipfile(io.BytesIO(kept)):
+                    return kept
+                cached.unlink()  # broken (an interrupted download of an older version): fetched again
         except OSError:
             pass
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shaded-jar-audit"}), timeout=60) as r:
                 data = r.read(MAX_JAR + 1)
+                expected = r.headers.get("Content-Length")
         except urllib.error.HTTPError as e:
             if e.code != 404 and errors is not None:
                 errors.append(f"{url}: HTTP {e.code}")
@@ -51,6 +55,12 @@ def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) 
                 errors.append(f"{url}: {e}")
             return None
         if len(data) > MAX_JAR:
+            return None
+        # A dropped connection can return fewer bytes without an error: such a jar is neither used nor cached.
+        if (expected is not None and expected.isdigit() and int(expected) != len(data)) or (
+                url.endswith(".jar") and not zipfile.is_zipfile(io.BytesIO(data))):
+            if errors is not None:
+                errors.append(f"{url}: incomplete or not a zip ({len(data)} bytes)")
             return None
         if url.endswith(".jar"):
             # The cache is optional: not writable (read-only home, a file in the way) means uncached.
