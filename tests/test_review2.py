@@ -163,7 +163,7 @@ def test_a_metadata_version_wins_when_the_classes_match_it_nearly_as_well(monkey
     monkeypatch.setattr(cli, "release_prints", lambda g, a, v, fetch, cache: releases.get(v))
     entry = {"version": "6.0.0", "scores": [("6.0.0", 19)]}
     cli._prefer_metadata(entry, prints, "g:a", ("5.4.0",), None, {})
-    assert entry["version"] == "5.4.0" and "metadata" in entry["from"]
+    assert entry["version"] == "5.4.0" and "metadata" in entry["from"] and entry["scores"][0] == ("5.4.0", 18)
     # A clear contradiction (hadoop's Guava: metadata 32.0.1-jre far behind 27.0-jre) keeps the classes' answer.
     entry = {"version": "27.0-jre", "scores": [("27.0-jre", 19)]}
     cli._prefer_metadata(entry, prints, "g:a", ("1.0",), None, {})

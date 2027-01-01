@@ -170,6 +170,8 @@ def _prefer_metadata(entry: dict[str, Any], prints: dict[str, str], ga: str, nam
     if n * 2 >= len(prints) and n >= METADATA_SHARE * best and n > 0:
         entry["version"] = v
         entry.pop("candidates", None)
+        # The chosen version's own evidence first (it may not be among the best three releases).
+        entry["scores"] = [(v, n)] + [x for x in scores if x[0] != v][:2]
         entry["from"] = "the jar's Maven metadata (its classes match it nearly as well as any release)"
 
 
