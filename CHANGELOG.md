@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- A version the jar's Maven metadata names wins when the copy's classes match it at least 90% as well as the best
+  release (hbase-shaded-client 3.0.1's woodstox-core: metadata 5.4.0, 177 of 205 classes; best 6.0.0, 196 - 6.0.0 would
+  have claimed CVE-2022-40152, fixed in 5.4.0); ties that include it resolve to it. Found by comparing
+  shaded-dependency-index with the SBOMs projects publish on Maven Central.
+
 ## 0.2.0 - 2027-01-01
 
 - 26 more libraries (50 in all): commons-collections 3/4, commons-text, commons-beanutils, commons-configuration 1/2,

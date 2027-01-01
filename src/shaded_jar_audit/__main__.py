@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import json
 import sys
+from typing import Any
 from dataclasses import asdict
 
 from . import __version__
 from .jars import MAX_CLASS, read_jars, safe_read
 from .classfile import ClassFormatError, fingerprint
-from .identify import default_fetcher, identify_any, release_prints
+from .identify import Fetcher, default_fetcher, identify_any, release_prints
 from .osv import advisories
 from .relocated import ALTERNATIVES, SHARED_VERSION, modules, relocated
 import zipfile
@@ -61,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
                     entry: dict[str, object] = {"jar": r.jar, "library": r.library, "prefix": r.prefix, "version": ident.version, "scores": ident.scores[:3]}
                     if ident.candidates:
                         entry["candidates"] = ident.candidates
+                    _prefer_metadata(entry, copy, ga, r.metadata_versions, fetch, cache)
                     if ga != r.library:
                         entry["artifact"] = ga
                     copies.append(entry)
@@ -73,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
                     ga, ident = identify_any(mod_prints[-1], [module, *ALTERNATIVES.get(module, [])], fetch, cache)
                     mods.append({"library": ga, "version": ident.version, "classes": len(names), "scores": ident.scores[:3]}
                                 | ({"module": module} if ga != module else {}) | ({"candidates": ident.candidates} if ident.candidates else {}))
+                    _prefer_metadata(mods[-1], mod_prints[-1], ga, r.metadata_versions, fetch, cache)
                 # Modules released together: the version most modules were identified as, for the others too.
                 if r.library in SHARED_VERSION:
                     # Each artifact once (Netty 4.1's compression and protobuf classes are both netty-codec's).
@@ -118,11 +121,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: {e}", file=sys.stderr)
     by_key = {(c["jar"], c["library"], c["prefix"]): c for c in copies}
     if as_json:
-        print(json.dumps([{**{k: v for k, v in asdict(r).items() if k != "names"}, **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "candidates", "advisories", "scores", "modules")}} for r in results], indent=1))
+        print(json.dumps([{**{k: v for k, v in asdict(r).items() if k != "names"}, **{k: v for k, v in by_key.get((r.jar, r.library, r.prefix), {}).items() if k in ("version", "artifact", "candidates", "from", "advisories", "scores", "modules")}} for r in results], indent=1))
     else:
         for r in results:
             c = by_key.get((r.jar, r.library, r.prefix), {})
             version = f" {c['version']}" if c.get("version") else (" (modules below)" if c.get("modules") else _undecided(c) if c else "")
+            if c.get("version") and c.get("from"):
+                version += f" (from {c['from']})"
             ids = c.get("advisories")
             # Metadata: none, or naming other versions than the copy's (it then describes another copy).
             meta = ", no Maven metadata" if not r.metadata else (f", the jar's Maven metadata names {'/'.join(r.metadata_versions)} only" if c.get("version") and c["version"] not in r.metadata_versions else "")
@@ -138,6 +143,34 @@ def main(argv: list[str] | None = None) -> int:
     if warnings or errors:
         return 2
     return 1 if any(not r.metadata for r in results) or any(_has_advisories(c) for c in copies) else 0
+
+
+#: A version the jar's Maven metadata names wins over the best-matching release when its classes match at least this
+#: share as well (the classes then do not contradict the metadata; patch releases and backports differ in few classes).
+METADATA_SHARE = 0.9
+
+
+def _prefer_metadata(entry: dict[str, Any], prints: dict[str, str], ga: str, named: tuple[str, ...], fetch: Fetcher, cache: dict[str, dict[str, str]]) -> None:
+    """Uses a version the jar's pom.properties name for this library when the copy's classes match it nearly as well as
+    the best release (woodstox-core in hbase-shaded-client 3.0.1: metadata 5.4.0 with 177 of 205 classes identical,
+    best 6.0.0 with 196 - reporting 6.0.0 would claim CVE-2022-40152, fixed in 5.4.0). Ties resolve the same way."""
+    if not named or not prints or entry.get("version") in named:
+        return
+    scores: list[tuple[str, int]] = entry.get("scores") or []
+    best = scores[0][1] if scores else 0
+    g, a = ga.split(":")
+    ranked = []
+    for v in named:
+        p = release_prints(g, a, v, fetch, cache)
+        if p is not None:
+            ranked.append((sum(1 for k, h in prints.items() if p.get(k) == h), v))
+    if not ranked:
+        return
+    n, v = max(ranked)
+    if n * 2 >= len(prints) and n >= METADATA_SHARE * best and n > 0:
+        entry["version"] = v
+        entry.pop("candidates", None)
+        entry["from"] = "the jar's Maven metadata (its classes match it nearly as well as any release)"
 
 
 def _undecided(c: dict[str, object]) -> str:

@@ -152,3 +152,23 @@ def test_libraries_added_in_0_2():
         "org.apache.kafka:kafka-streams": ["org/apache/kafka/streams/KafkaStreams"]}
     assert ALTERNATIVES["com.squareup.okio:okio"] == ["com.squareup.okio:okio-jvm"]
     assert "ch.qos.reload4j:reload4j" in ALTERNATIVES["log4j:log4j"]
+
+
+def test_a_metadata_version_wins_when_the_classes_match_it_nearly_as_well(monkeypatch):
+    import shaded_jar_audit.__main__ as cli
+
+    prints = {f"c{i}": str(i) for i in range(20)}
+    # 5.4.0 (named by the jar's metadata) matches 18 classes, the best release 19: 18 >= 0.9 * 19 -> 5.4.0.
+    releases = {"5.4.0": {f"c{i}": str(i) for i in range(18)}, "1.0": {f"c{i}": str(i) for i in range(5)}}
+    monkeypatch.setattr(cli, "release_prints", lambda g, a, v, fetch, cache: releases.get(v))
+    entry = {"version": "6.0.0", "scores": [("6.0.0", 19)]}
+    cli._prefer_metadata(entry, prints, "g:a", ("5.4.0",), None, {})
+    assert entry["version"] == "5.4.0" and "metadata" in entry["from"]
+    # A clear contradiction (hadoop's Guava: metadata 32.0.1-jre far behind 27.0-jre) keeps the classes' answer.
+    entry = {"version": "27.0-jre", "scores": [("27.0-jre", 19)]}
+    cli._prefer_metadata(entry, prints, "g:a", ("1.0",), None, {})
+    assert entry["version"] == "27.0-jre" and "from" not in entry
+    # A tie that the metadata version is part of resolves to it.
+    entry = {"version": None, "candidates": ["5.4.0", "5.4.1"], "scores": [("5.4.0", 17), ("5.4.1", 17)]}
+    cli._prefer_metadata(entry, prints, "g:a", ("5.4.0",), None, {})
+    assert entry["version"] == "5.4.0" and "candidates" not in entry
