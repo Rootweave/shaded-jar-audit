@@ -139,6 +139,17 @@ releases often differ in a few classes only, so the version can be off by a
 patch release (hadoop's Guava copy: 27.0-jre 1,900 classes, 27.0.1-jre
 1,898).
 
+Re-measured with 0.2.2 (50 libraries, metadata rule) on the current
+releases of 29 of those artifacts (2027-01-01,
+`docs/measurements/versions-current-29-jars-2027-01-01.jsonl`; the older
+releases above, such as hive-exec 4.0.1 and snowflake-jdbc 3.20.0, are not
+in this set): 318 relocated copies and modules, 290 identified, 167 with a
+version the jar's Maven metadata does not name, 12 of those with OSV
+advisories - e.g. flink-sql-connector-kafka 5.1.0-2.3 carries kafka-clients
+4.2.0 (3 advisories), hadoop-client-runtime 3.5.0 Guava 27.0-jre,
+iceberg-spark-runtime 1.12.0 jackson-databind 2.21.3 (16), hive-jdbc 4.2.1
+Thrift 0.16.0 (4).
+
 Syft 1.58.0 (which Grype uses) on the same jars lists only what the
 metadata says: hive-exec 4.0.1 - jackson-databind 2.13.4.2 (not 2.9.5 or
 2.16.1), no Thrift; hbase-shaded-client 2.6.1 - Guava 33.3.0-jre (not 11.0.2
