@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2027-01-01
 
 - 26 more libraries (50 in all): commons-collections 3/4, commons-text, commons-beanutils, commons-configuration 1/2,
   commons-httpclient 3, log4j 1 (with reload4j and log4j-1.2-api as alternatives), XStream, Woodstox, Okio (okio-jvm),

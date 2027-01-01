@@ -137,3 +137,18 @@ def test_unrelocated_copies_only_when_asked():
     assert [(r.library, r.prefix) for r in relocated(Jar("a.jar", names, []))] == [("com.google.code.gson:gson", "x/shaded/")]
     got = sorted((r.library, r.prefix, r.classes) for r in relocated(Jar("a.jar", names, []), unrelocated=True))
     assert got == [("com.google.code.gson:gson", "x/shaded/", 1), ("com.google.guava:guava", "", 2)]
+
+
+def test_libraries_added_in_0_2():
+    from shaded_jar_audit.relocated import ALTERNATIVES, LIBRARIES, MARKERS, modules
+
+    assert set(LIBRARIES) == set(MARKERS) and len(LIBRARIES) == 50
+    names = ["x/org/apache/kafka/clients/producer/KafkaProducer.class", "x/org/apache/kafka/streams/KafkaStreams.class",
+             "x/org/codehaus/jackson/map/ObjectMapper.class", "x/org/codehaus/jackson/JsonParser.class"]
+    found = {r.library: r for r in relocated(Jar("k.jar", names, []))}
+    assert set(found) == {"org.apache.kafka:*", "org.codehaus.jackson:*"}
+    assert modules("org.apache.kafka:*", ["org/apache/kafka/clients/producer/KafkaProducer", "org/apache/kafka/streams/KafkaStreams"]) == {
+        "org.apache.kafka:kafka-clients": ["org/apache/kafka/clients/producer/KafkaProducer"],
+        "org.apache.kafka:kafka-streams": ["org/apache/kafka/streams/KafkaStreams"]}
+    assert ALTERNATIVES["com.squareup.okio:okio"] == ["com.squareup.okio:okio-jvm"]
+    assert "ch.qos.reload4j:reload4j" in ALTERNATIVES["log4j:log4j"]

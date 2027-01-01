@@ -21,7 +21,8 @@ shaded-jar-audit some-fat.jar [more.jar ...] [--json] [--no-versions] [--unreloc
 ```
 
 `--unrelocated` also reports libraries embedded without relocation, at their
-own package names (Gradle shadow's `-all` jars; on main, not released yet).
+own package names (Gradle shadow's `-all` jars, assembly jars); a library's
+own jar then reports itself.
 
 Python 3.11 or later, no other dependencies. jars, wars, ears and the jars
 nested in them (up to 4 levels) are read.
@@ -48,10 +49,13 @@ matches 27.0-jre (1,900 of 1,954 classes identical; 32.0.1-jre: 1,233).
 1. **Relocated copies**: class paths that end in a known library's package
    (`.../com/google/common/...`) under a prefix, with at least one of the
    library's core classes (`base/Preconditions`, ...) - a package that merely
-   ends like a library is not a copy. The table covers 24 widely shaded
-   libraries (Guava, Jackson, Netty, protobuf, gRPC, Gson, Bouncy Castle,
-   commons-*, httpclient, Thrift, OkHttp, Jetty, Avro, nimbus-jose-jwt,
-   json-smart, ...). A copy inside a copy belongs to the deeper one.
+   ends like a library is not a copy. The table covers 50 widely embedded
+   libraries (Guava, Jackson 1.x and 2.x with its data formats, Netty,
+   protobuf, gRPC, Gson, Bouncy Castle, commons-*, httpclient 3/4/5, Thrift,
+   OkHttp, Okio, Jetty, Avro, Kafka, log4j 1 and 2, XStream, Woodstox,
+   snappy, lz4, dom4j, jsoup, Rhino, fastjson, nimbus-jose-jwt, json-smart,
+   ...). A copy inside a copy belongs to the deeper one. With
+   `--unrelocated`, copies at their own package names count too.
 2. **Fingerprints**: the jar's relocation prefixes are undone in each
    class's constant pool (where class names start); a class's fingerprint is
    its name, its members' names and signatures and the length of each
