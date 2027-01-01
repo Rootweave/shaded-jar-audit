@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- 26 more libraries (50 in all): commons-collections 3/4, commons-text, commons-beanutils, commons-configuration 1/2,
+  commons-httpclient 3, log4j 1 (with reload4j and log4j-1.2-api as alternatives), XStream, Woodstox, Okio (okio-jvm),
+  snappy-java, lz4-java, dom4j, json-path, Kafka (clients/streams/connect), httpclient5, httpcore5 (+h2), Jackson 1.x
+  (core/mapper/xc/jaxrs), Jackson YAML/CBOR/XML data formats, Rhino, jsoup, fastjson, fastjson2.
 - `--unrelocated`: also libraries embedded at their own package names (Gradle shadow's -all jars, assembly jars); a
   library's own jar then reports itself.
 

@@ -35,6 +35,33 @@ LIBRARIES: dict[str, str] = {
     "org/apache/thrift/": "org.apache.thrift:libthrift",
     "com/jcraft/jsch/": "com.jcraft:jsch",
     "org/json/": "org.json:json",
+    # Added 2027-01-01: further widely embedded libraries with known vulnerabilities.
+    "org/apache/commons/collections/": "commons-collections:commons-collections",
+    "org/apache/commons/collections4/": "org.apache.commons:commons-collections4",
+    "org/apache/commons/text/": "org.apache.commons:commons-text",
+    "org/apache/commons/beanutils/": "commons-beanutils:commons-beanutils",
+    "org/apache/commons/configuration2/": "org.apache.commons:commons-configuration2",
+    "org/apache/commons/configuration/": "commons-configuration:commons-configuration",
+    "org/apache/commons/httpclient/": "commons-httpclient:commons-httpclient",
+    "org/apache/log4j/": "log4j:log4j",
+    "com/thoughtworks/xstream/": "com.thoughtworks.xstream:xstream",
+    "com/ctc/wstx/": "com.fasterxml.woodstox:woodstox-core",
+    "okio/": "com.squareup.okio:okio",
+    "org/xerial/snappy/": "org.xerial.snappy:snappy-java",
+    "net/jpountz/lz4/": "org.lz4:lz4-java",
+    "org/dom4j/": "org.dom4j:dom4j",
+    "com/jayway/jsonpath/": "com.jayway.jsonpath:json-path",
+    "org/apache/kafka/": "org.apache.kafka:*",
+    "org/apache/hc/client5/": "org.apache.httpcomponents.client5:httpclient5",
+    "org/apache/hc/core5/": "org.apache.httpcomponents.core5:*",
+    "org/codehaus/jackson/": "org.codehaus.jackson:*",
+    "com/fasterxml/jackson/dataformat/yaml/": "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml",
+    "com/fasterxml/jackson/dataformat/cbor/": "com.fasterxml.jackson.dataformat:jackson-dataformat-cbor",
+    "com/fasterxml/jackson/dataformat/xml/": "com.fasterxml.jackson.dataformat:jackson-dataformat-xml",
+    "org/mozilla/javascript/": "org.mozilla:rhino",
+    "org/jsoup/": "org.jsoup:jsoup",
+    "com/alibaba/fastjson/": "com.alibaba:fastjson",
+    "com/alibaba/fastjson2/": "com.alibaba.fastjson2:fastjson2",
 }
 
 
@@ -71,6 +98,32 @@ MARKERS: dict[str, tuple[str, ...]] = {
     "org/apache/thrift/": ("TException", "TBase", "protocol/TProtocol"),
     "com/jcraft/jsch/": ("JSch", "Session", "JSchException"),
     "org/json/": ("JSONObject", "JSONArray", "JSONException"),
+    "org/apache/commons/collections/": ("CollectionUtils", "MapUtils", "Transformer", "functors/InvokerTransformer"),
+    "org/apache/commons/collections4/": ("CollectionUtils", "MapUtils", "Transformer"),
+    "org/apache/commons/text/": ("StringSubstitutor", "StringEscapeUtils", "TextStringBuilder"),
+    "org/apache/commons/beanutils/": ("BeanUtils", "PropertyUtils", "BeanUtilsBean"),
+    "org/apache/commons/configuration2/": ("Configuration", "PropertiesConfiguration", "BaseConfiguration"),
+    "org/apache/commons/configuration/": ("Configuration", "PropertiesConfiguration", "BaseConfiguration"),
+    "org/apache/commons/httpclient/": ("HttpClient", "HttpMethod", "HttpConnection"),
+    "org/apache/log4j/": ("Logger", "LogManager", "Category", "PropertyConfigurator"),
+    "com/thoughtworks/xstream/": ("XStream", "converters/Converter"),
+    "com/ctc/wstx/": ("stax/WstxInputFactory", "api/WstxInputProperties"),
+    "okio/": ("Buffer", "Okio", "ByteString", "BufferedSource"),
+    "org/xerial/snappy/": ("Snappy", "SnappyInputStream"),
+    "net/jpountz/lz4/": ("LZ4Factory", "LZ4Compressor"),
+    "org/dom4j/": ("Document", "DocumentHelper", "io/SAXReader"),
+    "com/jayway/jsonpath/": ("JsonPath", "Configuration"),
+    "org/apache/kafka/": ("clients/producer/KafkaProducer", "clients/consumer/KafkaConsumer", "common/KafkaException"),
+    "org/apache/hc/client5/": ("http/impl/classic/HttpClients", "http/classic/HttpClient"),
+    "org/apache/hc/core5/": ("http/HttpRequest", "http/HttpEntity", "http/HttpHost"),
+    "org/codehaus/jackson/": ("JsonParser", "JsonFactory", "JsonToken"),
+    "com/fasterxml/jackson/dataformat/yaml/": ("YAMLFactory", "YAMLMapper", "YAMLParser"),
+    "com/fasterxml/jackson/dataformat/cbor/": ("CBORFactory", "CBORParser"),
+    "com/fasterxml/jackson/dataformat/xml/": ("XmlMapper", "XmlFactory"),
+    "org/mozilla/javascript/": ("Context", "Scriptable", "ScriptableObject"),
+    "org/jsoup/": ("Jsoup", "nodes/Document"),
+    "com/alibaba/fastjson/": ("JSON", "JSONObject", "JSONArray"),
+    "com/alibaba/fastjson2/": ("JSON", "JSONObject", "JSONArray"),
 }
 
 
@@ -182,6 +235,14 @@ MODULES: dict[str, list[tuple[str, str]]] = {
         ("org/bouncycastle/gpg/", "bcpg-jdk18on"), ("org/bouncycastle/oer/", "bcutil-jdk18on"), ("org/bouncycastle/openpgp/", "bcpg-jdk18on"), ("org/bouncycastle/bcpg/", "bcpg-jdk18on"),
         ("org/bouncycastle/", "bcprov-jdk18on"),
     ],
+    "org.codehaus.jackson:*": [
+        ("org/codehaus/jackson/map/", "jackson-mapper-asl"), ("org/codehaus/jackson/xc/", "jackson-xc"),
+        ("org/codehaus/jackson/jaxrs/", "jackson-jaxrs"), ("org/codehaus/jackson/", "jackson-core-asl"),
+    ],
+    "org.apache.kafka:*": [
+        ("org/apache/kafka/streams/", "kafka-streams"), ("org/apache/kafka/connect/", "connect-api"), ("org/apache/kafka/", "kafka-clients"),
+    ],
+    "org.apache.httpcomponents.core5:*": [("org/apache/hc/core5/http2/", "httpcore5-h2"), ("org/apache/hc/core5/", "httpcore5")],
 }
 
 
@@ -217,8 +278,13 @@ ALTERNATIVES: dict[str, list[str]] = {
     "io.netty:netty-codec-compression": ["io.netty:netty-codec"],
     "io.netty:netty-codec-marshalling": ["io.netty:netty-codec"],
     "io.netty:netty-codec-protobuf": ["io.netty:netty-codec"],
+    "com.squareup.okio:okio": ["com.squareup.okio:okio-jvm"],
+    "org.lz4:lz4-java": ["at.yawk.lz4:lz4-java"],
+    "log4j:log4j": ["ch.qos.reload4j:reload4j", "org.apache.logging.log4j:log4j-1.2-api"],
+    "com.fasterxml.woodstox:woodstox-core": ["org.codehaus.woodstox:woodstox-core-asl"],
 }
 
 #: Multi-artifact libraries whose modules are released together under one version (one identified module gives the
 #: others' version).
-SHARED_VERSION = {"io.netty:*", "org.eclipse.jetty:*", "io.grpc:*", "org.apache.logging.log4j:*", "org.bouncycastle:*"}
+SHARED_VERSION = {"io.netty:*", "org.eclipse.jetty:*", "io.grpc:*", "org.apache.logging.log4j:*", "org.bouncycastle:*",
+                  "org.codehaus.jackson:*", "org.apache.kafka:*", "org.apache.httpcomponents.core5:*"}
