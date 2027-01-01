@@ -1,8 +1,5 @@
 # shaded-jar-audit
 
-**Not released yet.** Nothing is published on PyPI yet; until then run it from a checkout:
-`uv run shaded-jar-audit JAR...`.
-
 Finds the relocated ("shaded") copies of well-known Java libraries inside fat
 jars, identifies their versions from their classes, and reports their OSV
 advisories - including copies whose Maven metadata is missing or describes a

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "shaded-jar-audit"
 dynamic = ["version"]
-description = "Finds the Maven dependencies shaded (copied and relocated) into fat JARs, which metadata-based scanners miss, with their versions and known vulnerabilities (not released yet)"
+description = "Finds the Maven dependencies shaded (copied and relocated) into fat JARs, which metadata-based scanners miss, with their versions and known vulnerabilities"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -19,7 +19,6 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Security",
-    "Typing :: Typed",
 ]
 dependencies = []
 
