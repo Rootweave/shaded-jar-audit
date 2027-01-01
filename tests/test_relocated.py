@@ -31,7 +31,8 @@ def test_relocated_with_and_without_metadata_and_nested(tmp_path):
         ("com.google.guava:guava", "org/apache/hadoop/shaded/", 2, False),
         ("com.google.code.gson:gson", "org/x/shaded/", 1, True),
     ]
-    assert main([str(p)]) == 1
+    # Without version lookups (no network in tests): relocated copies without metadata -> 1.
+    assert main(["--no-versions", str(p)]) == 1
 
 
 def test_unreadable_and_usage(tmp_path, capsys):

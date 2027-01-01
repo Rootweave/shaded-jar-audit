@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -21,6 +22,15 @@ Fetcher = Callable[[str], bytes | None]
 
 CENTRAL = "https://repo1.maven.org/maven2"
 MAX_JAR = 64 * 1024 * 1024
+
+
+def _retry_after(value: str | None, attempt: int) -> float:
+    """Seconds to wait before retrying: the server's Retry-After (seconds), else 10 s, 30 s; at most 120 s."""
+    try:
+        wait = float(value) if value is not None else (10.0, 30.0)[min(attempt, 1)]
+    except ValueError:
+        wait = 30.0
+    return max(1.0, min(wait, 120.0))
 
 
 def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) -> Fetcher:
@@ -42,17 +52,25 @@ def default_fetcher(cache: Path | None = None, errors: list[str] | None = None) 
                 cached.unlink()  # broken (an interrupted download of an older version): fetched again
         except OSError:
             pass
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shaded-jar-audit"}), timeout=60) as r:
-                data = r.read(MAX_JAR + 1)
-                expected = r.headers.get("Content-Length")
-        except urllib.error.HTTPError as e:
-            if e.code != 404 and errors is not None:
-                errors.append(f"{url}: HTTP {e.code}")
-            return None
-        except (OSError, ValueError) as e:
-            if errors is not None:
-                errors.append(f"{url}: {e}")
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "shaded-jar-audit"}), timeout=60) as r:
+                    data = r.read(MAX_JAR + 1)
+                    expected = r.headers.get("Content-Length")
+                break
+            except urllib.error.HTTPError as e:
+                # Too many requests / unavailable: wait as asked (at most 2 minutes), then try again (twice).
+                if e.code in (429, 503) and attempt < 2:
+                    time.sleep(_retry_after(e.headers.get("Retry-After"), attempt))
+                    continue
+                if e.code != 404 and errors is not None:
+                    errors.append(f"{url}: HTTP {e.code}")
+                return None
+            except (OSError, ValueError) as e:
+                if errors is not None:
+                    errors.append(f"{url}: {e}")
+                return None
+        else:
             return None
         if len(data) > MAX_JAR:
             return None

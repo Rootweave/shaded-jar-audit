@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- HTTP 429/503 from Maven Central: waits as Retry-After asks (at most 2 minutes) and tries again twice before the
+  lookup counts as failed.
+- Tests no longer reach Maven Central.
+
 ## 0.2.1 - 2027-01-01
 
 - A version the jar's Maven metadata names wins when the copy's classes match it at least 90% as well as the best

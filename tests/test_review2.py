@@ -172,3 +172,20 @@ def test_a_metadata_version_wins_when_the_classes_match_it_nearly_as_well(monkey
     entry = {"version": None, "candidates": ["5.4.0", "5.4.1"], "scores": [("5.4.0", 17), ("5.4.1", 17)]}
     cli._prefer_metadata(entry, prints, "g:a", ("5.4.0",), None, {})
     assert entry["version"] == "5.4.0" and "candidates" not in entry
+
+
+def test_too_many_requests_is_retried_after_waiting(monkeypatch, tmp_path):
+    import urllib.error
+    import urllib.request
+    import shaded_jar_audit.identify as ident
+
+    waits = []
+    monkeypatch.setattr(ident.time, "sleep", waits.append)
+    answers = [urllib.error.HTTPError("u", 429, "Too Many", {"Retry-After": "7"}, None)] * 3
+    def urlopen(req, timeout):
+        raise answers.pop(0)
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    errors: list[str] = []
+    assert ident.default_fetcher(cache=tmp_path, errors=errors)("https://repo1.maven.org/maven2/g/a/maven-metadata.xml") is None
+    assert waits == [7.0, 7.0] and errors == ["https://repo1.maven.org/maven2/g/a/maven-metadata.xml: HTTP 429"]
+    assert ident._retry_after(None, 0) == 10.0 and ident._retry_after("9999", 0) == 120.0
