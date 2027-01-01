@@ -95,8 +95,10 @@ class Relocated:
     names: tuple[str, ...] = field(default=(), repr=False)
 
 
-def relocated(jar: Jar) -> list[Relocated]:
-    """The libraries of LIBRARIES whose packages appear in `jar` under another prefix."""
+def relocated(jar: Jar, unrelocated: bool = False) -> list[Relocated]:
+    """The libraries of LIBRARIES whose packages appear in `jar` under another prefix; with `unrelocated`, also those
+    at their own package (prefix ""): libraries embedded without relocation (Gradle shadow's -all jars), or the jar's
+    own classes when it is the library."""
     found: dict[tuple[str, str, str], list[str]] = {}
     for name in jar.classes:
         # Every place a library root starts a path segment; the deepest one (a shaded copy can itself hold relocated
@@ -105,7 +107,7 @@ def relocated(jar: Jar) -> list[Relocated]:
         for root, lib in LIBRARIES.items():
             i = name.find(root)
             while i >= 0:
-                if i > 0 and name[i - 1] == "/" and not any(name.startswith(x, i) for x in EXCLUDE) and (best is None or i > best[0]):
+                if ((i > 0 and name[i - 1] == "/") or (i == 0 and unrelocated)) and not any(name.startswith(x, i) for x in EXCLUDE) and (best is None or i > best[0]):
                     best = (i, root, lib)
                 i = name.find(root, i + 1)
         if best is not None:

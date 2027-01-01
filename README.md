@@ -17,8 +17,11 @@ miss those copies or report the wrong version for them.
 
 ```
 pipx install shaded-jar-audit        # or: uv tool install shaded-jar-audit
-shaded-jar-audit some-fat.jar [more.jar ...] [--json] [--no-versions]
+shaded-jar-audit some-fat.jar [more.jar ...] [--json] [--no-versions] [--unrelocated]
 ```
+
+`--unrelocated` also reports libraries embedded without relocation, at their
+own package names (Gradle shadow's `-all` jars; on main, not released yet).
 
 Python 3.11 or later, no other dependencies. jars, wars, ears and the jars
 nested in them (up to 4 levels) are read.

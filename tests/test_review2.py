@@ -129,3 +129,11 @@ def test_a_tied_module_takes_the_shared_version_only_if_its_classes_match_it(tmp
         mods = {m["library"]: m for m in _json.loads(capsys.readouterr().out)[0]["modules"]}
         assert mods["io.netty:netty-transport"]["version"] == expected
         assert mods["io.netty:netty-common"]["version"] == "4.1.2"
+
+
+def test_unrelocated_copies_only_when_asked():
+    names = ["com/google/common/base/Preconditions.class", "com/google/common/base/Strings.class", "app/Main.class",
+             "x/shaded/com/google/gson/Gson.class"]
+    assert [(r.library, r.prefix) for r in relocated(Jar("a.jar", names, []))] == [("com.google.code.gson:gson", "x/shaded/")]
+    got = sorted((r.library, r.prefix, r.classes) for r in relocated(Jar("a.jar", names, []), unrelocated=True))
+    assert got == [("com.google.code.gson:gson", "x/shaded/", 1), ("com.google.guava:guava", "", 2)]

@@ -1,7 +1,9 @@
-"""shaded-jar-audit JAR... [--json] [--no-versions]: the relocated (shaded) copies of well-known libraries in jars and
-the jars nested in them, whether their Maven metadata is still there, their versions by class fingerprints (releases
-from Maven Central, cached) and their OSV advisories. Exit status: 0 nothing found, 1 relocated copies without
-metadata or with advisories, 2 a file could not be read, a lookup failed, or wrong usage."""
+"""shaded-jar-audit JAR... [--json] [--no-versions] [--unrelocated]: the relocated (shaded) copies of well-known
+libraries in jars and the jars nested in them, whether their Maven metadata is still there, their versions by class
+fingerprints (releases from Maven Central, cached) and their OSV advisories. --unrelocated also reports libraries
+embedded at their own package names (Gradle shadow -all jars; a library's own jar then reports itself). Exit status:
+0 nothing found, 1 copies without metadata or with advisories, 2 a file could not be read, a lookup failed, or wrong
+usage."""
 
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     as_json = "--json" in args
     files = [a for a in args if not a.startswith("-")]
-    unknown = [a for a in args if a.startswith("-") and a not in ("--json", "--no-versions")]
+    unknown = [a for a in args if a.startswith("-") and a not in ("--json", "--no-versions", "--unrelocated")]
     if unknown or not files:
         print(f"shaded-jar-audit: {'unknown option ' + unknown[0] if unknown else 'no jar given'} (see --help)", file=sys.stderr)
         return 2
@@ -44,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     cache: dict[str, dict[str, str]] = {}
     for f in files:
         for jar in read_jars(f, warnings=warnings):
-            found = relocated(jar)
+            found = relocated(jar, unrelocated="--unrelocated" in args)
             results.extend(found)
             # Every relocation prefix of the jar: copies refer to each other under their own prefixes. Other copies'
             # prefixes only with two or more segments (a one-segment prefix such as "com/" would mangle real names).
@@ -124,14 +126,15 @@ def main(argv: list[str] | None = None) -> int:
             ids = c.get("advisories")
             # Metadata: none, or naming other versions than the copy's (it then describes another copy).
             meta = ", no Maven metadata" if not r.metadata else (f", the jar's Maven metadata names {'/'.join(r.metadata_versions)} only" if c.get("version") and c["version"] not in r.metadata_versions else "")
-            print(f"{r.jar}: {r.library}{version} relocated under {r.prefix} ({r.classes} classes){meta}{': ' + ', '.join(ids) if isinstance(ids, list) and ids else ''}")
+            where = f"relocated under {r.prefix}" if r.prefix else "not relocated"
+            print(f"{r.jar}: {r.library}{version} {where} ({r.classes} classes){meta}{': ' + ', '.join(ids) if isinstance(ids, list) and ids else ''}")
             for m in c.get("modules", []):  # type: ignore[attr-defined]
                 mids = m.get("advisories")
                 mmeta = f", the jar's Maven metadata names {'/'.join(r.metadata_versions)} only" if r.metadata and m["version"] and m["version"] not in r.metadata_versions else ""
                 shown = f"{m['module'].split(':')[1]} (as {m['library']})" if m.get("module") else m["library"]
                 print(f"  {shown} {m['version'] or _undecided(m).strip()}{' (from ' + m['from'] + ')' if m.get('from') else ''} ({m['classes']} classes){mmeta}{': ' + ', '.join(mids) if isinstance(mids, list) and mids else ''}")
         with_adv = len([c for c in copies if _has_advisories(c)])
-        print(f"{len(results)} relocated copies; {sum(1 for r in results if not r.metadata)} without Maven metadata; {with_adv} with advisories.")
+        print(f"{len(results)} {'copies' if '--unrelocated' in args else 'relocated copies'}; {sum(1 for r in results if not r.metadata)} without Maven metadata; {with_adv} with advisories.")
     if warnings or errors:
         return 2
     return 1 if any(not r.metadata for r in results) or any(_has_advisories(c) for c in copies) else 0

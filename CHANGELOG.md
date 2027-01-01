@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `--unrelocated`: also libraries embedded at their own package names (Gradle shadow's -all jars, assembly jars); a
+  library's own jar then reports itself.
+
 ## 0.1.0 - 2027-01-01
 
 First release.
