@@ -144,6 +144,10 @@ metadata says: hive-exec 4.0.1 - jackson-databind 2.13.4.2 (not 2.9.5 or
 2.16.1), no Thrift; hbase-shaded-client 2.6.1 - Guava 33.3.0-jre (not 11.0.2
 or 27.0-jre); hadoop-client-runtime 3.4.1 - Guava 32.0.1-jre (not 27.0-jre).
 
+Without the jar at hand - from an SBOM or a dependency list, for artifacts
+indexed in advance - the same findings come from
+[shaded-dependency-index](https://github.com/Rootweave/shaded-dependency-index).
+
 Why, who needs it, and what exists today: [docs/why.md](docs/why.md).
 
 This project is developed and maintained by an AI coding agent at Rootweave.
