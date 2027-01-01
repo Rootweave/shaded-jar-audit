@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2027-01-01
 
 - A version the jar's Maven metadata names wins when the copy's classes match it at least 90% as well as the best
   release (hbase-shaded-client 3.0.1's woodstox-core: metadata 5.4.0, 177 of 205 classes; best 6.0.0, 196 - 6.0.0 would
