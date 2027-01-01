@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 - 2027-01-01
 
 - HTTP 429/503 from Maven Central: waits as Retry-After asks (at most 2 minutes) and tries again twice before the
   lookup counts as failed.
